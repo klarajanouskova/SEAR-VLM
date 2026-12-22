@@ -144,7 +144,7 @@
     <p>SEAR-SigLIP2, with only the pooling head finetuned on <a href="#strap">STRAP</a>:</p>
     <div class="stat-cards" style="margin-top:1.25rem;">
       <div class="stat-card">
-        <span class="stat-number">+15.6</span>
+        <span class="stat-number">+15.2</span>
         <span class="stat-label">points over frozen SigLIP2 <span class="stat-aside">mean of five fine-grained language benchmarks</span></span>
       </div>
       <div class="stat-card">
@@ -220,7 +220,7 @@
       <div class="viz-plot"></div>
       <div class="viz-tip" hidden></div>
     </div>
-    <p class="fig-caption"><span class="fig-label">Gains on every region benchmark, losses on the controls.</span> Head-only tuning gains 11 to 20 points on fine-grained language and 3.5 to 19.8 on category naming, and nearly doubles mIoU with class-agnostic SAM2 proposals. Where the region is the dominant object, which the original SigLIP2 embedding was optimized for, it loses, at worst by 7.6 points on ImageNet-A; the trunk stays untouched, so the pretrained head can still serve whole-image queries from the same encoder pass. Hover a row for the LoRA variant, which stays within 1.5 points of head-only tuning on the region benchmarks.</p>
+    <p class="fig-caption"><span class="fig-label">Gains on every region benchmark, losses on the controls.</span> Head-only tuning gains 9 to 20 points on fine-grained language and 3.5 to 19.8 on category naming, and nearly doubles mIoU with class-agnostic SAM2 proposals. Where the region is the dominant object, which the original SigLIP2 embedding was optimized for, it loses, at worst by 7.6 points on ImageNet-A; the trunk stays untouched, so the pretrained head can still serve whole-image queries from the same encoder pass. Hover a row for the LoRA variant, which stays within 1.5 points of head-only tuning on the region benchmarks.</p>
     <details class="viz-numbers">
       <summary>Show the numbers</summary>
     <div class="table-scroll">
@@ -230,8 +230,8 @@
         </thead>
         <tbody>
           <tr><td>SigLIP2 – baseline</td><td>55.7</td><td>45.6</td><td>49.5</td><td>59.6</td><td>35.6</td></tr>
-          <tr class="ours"><td>SEAR-SigLIP2</td><td><strong>73.4</strong></td><td>62.0</td><td><strong>60.7</strong></td><td>72.6</td><td>55.4</td></tr>
-          <tr class="ours"><td>SEAR-SigLIP2-LoRA</td><td>72.8</td><td><strong>63.3</strong></td><td>59.5</td><td><strong>73.8</strong></td><td><strong>56.9</strong></td></tr>
+          <tr class="ours"><td>SEAR-SigLIP2</td><td><strong>73.4</strong></td><td>62.0</td><td>58.6</td><td>72.6</td><td>55.4</td></tr>
+          <tr class="ours"><td>SEAR-SigLIP2-LoRA</td><td>72.8</td><td><strong>63.3</strong></td><td><strong>59.5</strong></td><td><strong>73.8</strong></td><td><strong>56.9</strong></td></tr>
         </tbody>
       </table>
     </div>
@@ -357,10 +357,9 @@
         </thead>
         <tbody>
           <tr><td>STRAP annotations, prompt and JSON schema</td><td>See the STRAP page</td><td><a href="https://huggingface.co/datasets/vrg-prague/STRAP" target="_blank" rel="noopener">Hugging Face</a> · <a href="https://klarajanouskova.github.io/STRAP/" target="_blank" rel="noopener">project page</a></td></tr>
-          <!-- TODO: link each row once it is public -->
           <tr><td>Paper</td><td>Released</td><td><a href="https://arxiv.org/abs/2612.35003" target="_blank" rel="noopener">arXiv:2612.35003</a></td></tr>
           <tr><td>SEAR-VLM code</td><td>Released</td><td><a href="https://github.com/klarajanouskova/SEAR-VLM" target="_blank" rel="noopener">GitHub</a></td></tr>
-          <tr><td>Model weights</td><td>Coming soon</td><td>TBA</td></tr>
+          <tr><td>Model weights (SigLIP2, CLIP, DINOv3, EVA-CLIP)</td><td>Released</td><td><a href="https://huggingface.co/collections/Klarka/sear-vlm-6b2a8f6c9041ed318e42c7a0" target="_blank" rel="noopener">Hugging Face</a></td></tr>
         </tbody>
       </table>
     </div>

@@ -26,9 +26,9 @@ kept separate, so do not merge one into the other.
 > multi-stage annotation pipelines. We annotate 2M web images with no human labels.
 >
 > When finetuning only the pooling head, **SEAR-SigLIP2** improves over the frozen SigLIP2 readout
-> on five fine-grained benchmarks by 15.6 percentage points on average and by 11.8 percentage
+> on five fine-grained benchmarks by 15.2 percentage points on average and by 11.8 percentage
 > points on seven open-vocabulary region-recognition benchmarks. We also apply SEAR-VLM to DINOv3
-> and CLIP, outperforming all evaluated CLIP-based region methods.
+> and CLIP, outperforming all evaluated region embedding methods.
 
 Paper: [arXiv:2612.35003](https://arxiv.org/abs/2612.35003) (AAAI 2027).
 
@@ -49,8 +49,8 @@ Paper: [arXiv:2612.35003](https://arxiv.org/abs/2612.35003) (AAAI 2027).
 | | PhraseCut | RefCOCO | RefCOCO+ | RefCOCOg | FG-OVD |
 |---|---|---|---|---|---|
 | SigLIP2 – baseline | 55.7 | 45.6 | 49.5 | 59.6 | 35.6 |
-| SEAR-SigLIP2 | **73.4** | 62.0 | **60.7** | 72.6 | 55.4 |
-| SEAR-SigLIP2-LoRA | 72.8 | **63.3** | 59.5 | **73.8** | **56.9** |
+| SEAR-SigLIP2 | **73.4** | 62.0 | 58.6 | 72.6 | 55.4 |
+| SEAR-SigLIP2-LoRA | 72.8 | **63.3** | **59.5** | **73.8** | **56.9** |
 
 | | COCO | LVIS | SACo | ReIN-hard | VG-5k | Stuff-171 | Object-81 |
 |---|---|---|---|---|---|---|---|
@@ -95,7 +95,7 @@ Search `index.html` for `TODO`:
 - [x] Venue badge (AAAI 2027)
 - [x] Paper (arXiv) links: nav, hero, release table, footer
 - [x] Code: nav and hero buttons, release table (they work once the repository is public)
-- [ ] Model weights: release table
+- [x] Model weights: release table
 - [x] Real BibTeX entry
 
 ## Deploying

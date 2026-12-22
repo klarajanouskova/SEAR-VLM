@@ -15,7 +15,7 @@
       { title: 'Fine-grained and compositional language · top-1', rows: [
         ['PhraseCut', 55.7, 73.4, 72.8],
         ['RefCOCO', 45.6, 62.0, 63.3],
-        ['RefCOCO+', 49.5, 60.7, 59.5],
+        ['RefCOCO+', 49.5, 58.6, 59.5],
         ['RefCOCOg', 59.6, 72.6, 73.8],
         ['FG-OVD', 35.6, 55.4, 56.9]
       ]},
