@@ -1,6 +1,6 @@
 # Evaluation
 
-Appendix D, Table 18 of the paper records the data splits, input geometry, candidate sets, and metric definitions. Smaller checks should use a distinct output directory. Use `limit=0` for full runs with the task runner and `limit=-1` with the dense runner. Keep the 5,000-image cap for the LVIS subset.
+Appendix D, Table 17 of the paper records the data splits, input geometry, candidate sets, and metric definitions. Smaller checks should use a distinct output directory. Use `limit=0` for full runs with the task runner and `limit=-1` with the dense runner. Keep the 5,000-image cap for the LVIS subset.
 
 ## Entry points
 

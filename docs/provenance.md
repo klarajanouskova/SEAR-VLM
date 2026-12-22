@@ -16,7 +16,7 @@ Each recipe holds out 2,000 CC3M images for its in-training validation loss, so 
 | SEAR-EVA-CLIP-LoRA | `aaai_s1_qwen_eva02_loraall_hn` | 13,169 |
 | SEAR-EVA-CLIP-L (SFF-CLIP comparison) | `aaai_s1_qwen_eva02_large_hn` | 10,730 |
 
-The grounded-concept comparison (Table 7), the hard-negative comparison (Table 23), and an unpublished single-stage base ablation use the following runs.
+The grounded-concept comparison (Table 7), the hard-negative comparison (Table 22), and an unpublished single-stage base ablation use the following runs.
 
 | Run and recipe | Selected step |
 | --- | --- |
@@ -34,4 +34,4 @@ All runs use seed 0. The STRAP runs (`aaai_s1_qwen_*` and the `aaai_s2_*` stage)
 
 The trained weights are on Hugging Face ([collection](https://huggingface.co/collections/Klarka/sear-vlm-6b2a8f6c9041ed318e42c7a0)); each model card names its recipe and training step. [scripts/release/export_release.py](../scripts/release/export_release.py) exports them and [finetune/release.py](../finetune/release.py) loads them. The headline values in the paper come from the original evaluation runs. This repository's tests check the method, the data pipeline, and the benchmark protocols on CPU. They do not rerun the GPU benchmarks.
 
-Not recorded: the original Qwen generation settings for STRAP, and the full set of appendix-only sweeps listed under [Not included in this release](../README.md#not-included-in-this-release).
+Not recorded: the original Qwen generation settings for STRAP.

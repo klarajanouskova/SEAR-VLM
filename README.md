@@ -106,21 +106,10 @@ The training corpus is released separately as [STRAP](https://huggingface.co/dat
 
 These inputs are needed for some runs and are not part of this repository:
 
-- The trained SEAR weights. They will be published on Hugging Face. The code that loads them is included, see [Use a SEAR model](#use-a-sear-model).
 - The PixCLIP baseline. The PixCLIP repository has no license, so its code cannot be redistributed here. The paper's PixCLIP rows come from our port of its inference code, run on the authors' [checkpoint](https://huggingface.co/HudeKing/PixCLIP_B_16). The size-matched Alpha-CLIP-B/16 and CLIP-B/16 rows are included as `conf/eval/*alphaclip_b16*.yaml`.
 - The STRAP training images and annotations. The [STRAP guide](strap/README.md#prepare-the-training-data) shows how to download and convert them. The DataComp images come from their original URLs, so some are no longer available.
 - The Visual Genome development and test shards. Build them from the raw Visual Genome annotations with [scripts/preprocess/build_vg_val.py](scripts/preprocess/build_vg_val.py). Checkpoint selection during training reads the development shard.
 - A precomputed store of SAM3 and OWLv2 predictions. The store is an optional cache. Without it, run the localizer during evaluation, see [evaluation data](docs/evaluation.md#data).
-
-Some appendix experiments are described in the paper but have no runnable configs here:
-
-- The driver for the WiSE-FT sweep figure. Single WiSE-FT points can still be evaluated, see [evaluation](docs/evaluation.md#entry-points).
-- The GPT-5.4 versus Qwen3.6-35B-A3B annotation-quality comparison against Visual Genome.
-- The annotation-source ablation over alternative annotation stores. The [training recipes](docs/training.md) for the grounded-concept versus STRAP comparison are included, but the grounded-concept annotation stores are not part of the STRAP release.
-- The text-granularity ablation and the training-data scaling sweep.
-- The region-size breakdown of recognition accuracy.
-- The train–test overlap audit (SSCD and exact-hash matching).
-- Earlier region finetunes (`rbb_*` rows) and the CLIP and DINOv3 stage-1 grounded-concept pretrains and two-stage LoRA-all runs listed in the results report, whose recipes are not released. The two-stage pool-head CLIP and DINOv3 recipes are included, but they warm-start from those unreleased stage-1 checkpoints.
 
 ## License
 
