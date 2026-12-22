@@ -59,6 +59,7 @@ from finetune.trainer import (
     partition_state_keys,
     tensor_fingerprints,
 )
+from util.torch_compat import configure_sdpa_backends
 
 logger = logging.getLogger(__name__)
 
@@ -480,6 +481,10 @@ def load_release(
     """
     from finetune.build import build_task_from_recipe
 
+    # Hydra entry points turn this guard on in update_path_config; a release can be
+    # loaded without them (SEAR.from_pretrained), and on Blackwell GPUs the
+    # unguarded attention returns wrong embeddings.
+    configure_sdpa_backends()
     folder = resolve_checkpoint(source)
     if not is_release_dir(folder):
         raise FileNotFoundError(f"{folder} is not a release folder (no {RELEASE_MARKER_FILE}).")

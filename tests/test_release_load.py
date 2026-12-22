@@ -78,6 +78,14 @@ def test_mismatched_files_and_tasks_are_refused(exported):
         release.load_release_weights(ToyTask(), folder)
 
 
+def test_load_release_turns_on_the_attention_guard_first(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(release, "configure_sdpa_backends", lambda: calls.append(1))
+    with pytest.raises(FileNotFoundError):
+        release.load_release(tmp_path)
+    assert calls == [1]
+
+
 def test_unknown_format_version_is_refused(exported):
     marker = exported[0] / release.RELEASE_MARKER_FILE
     meta = json.loads(marker.read_text())
