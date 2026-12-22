@@ -13,7 +13,7 @@ kept separate, so do not merge one into the other.
 [dataset on Hugging Face](https://huggingface.co/datasets/vrg-prague/STRAP) ·
 [website repository](https://github.com/klarajanouskova/STRAP)
 
-## Paper (coming soon)
+## Paper
 
 > We introduce **SEAR-VLM**, which turns a pretrained vision–language model (VLM) into a region
 > encoder by conditioning its pooling head on the query region. Each image is encoded once, after
@@ -30,7 +30,7 @@ kept separate, so do not merge one into the other.
 > points on seven open-vocabulary region-recognition benchmarks. We also apply SEAR-VLM to DINOv3
 > and CLIP, outperforming all evaluated CLIP-based region methods.
 
-The preprint will be posted on arXiv soon and linked from the site once it is public.
+Paper: [arXiv:2612.35003](https://arxiv.org/abs/2612.35003) (AAAI 2027).
 
 ## Method in brief
 
@@ -93,10 +93,10 @@ Search `index.html` for `TODO`:
 - [x] Paper title + abstract, method and results from the paper
 - [x] Links to the STRAP project page and the STRAP dataset on Hugging Face
 - [x] Venue badge (AAAI 2027)
-- [ ] Paper (arXiv) links: nav, hero, release table, footer (currently disabled)
+- [x] Paper (arXiv) links: nav, hero, release table, footer
 - [x] Code: nav and hero buttons, release table (they work once the repository is public)
 - [ ] Model weights: release table
-- [ ] Real BibTeX entry (needs the arXiv id/eprint fields)
+- [x] Real BibTeX entry
 
 ## Deploying
 
