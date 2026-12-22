@@ -1,6 +1,6 @@
 # SEAR-VLM
 
-[Project page](https://klarajanouskova.github.io/SEAR-VLM/) · [STRAP website](https://klarajanouskova.github.io/STRAP/) · [STRAP dataset](https://huggingface.co/datasets/vrg-prague/STRAP)
+[Paper](https://arxiv.org/abs/2612.35003) · [Project page](https://klarajanouskova.github.io/SEAR-VLM/) · [STRAP website](https://klarajanouskova.github.io/STRAP/) · [STRAP dataset](https://huggingface.co/datasets/vrg-prague/STRAP)
 
 Reproduction code for *SEAR-VLM: Semantic Embedding for Any Region Learned with Structured MLLM Annotations* (AAAI 2027). SEAR-VLM encodes an image once, then pools its cached patch tokens over query masks or boxes. STRAP supplies structured region–text supervision.
 
@@ -123,11 +123,14 @@ Pretrained backbones and datasets keep the licenses of their original releases. 
 If you use this code, please cite the paper:
 
 ```bibtex
-@article{janouskova2026sear,
-  author  = {Janouskova, Klara and Moravcikova, Zuzana and Kisel, Nikita and Matas, Jiri},
-  journal = {arXiv preprint},
-  title   = {{SEAR-VLM}: Semantic Embedding for Any Region Learned with Structured {MLLM} Annotations},
-  year    = {2026}
+@article{janouskova2026searvlm,
+  title         = {{SEAR-VLM}: Semantic Embedding for Any Region Learned with Structured {MLLM} Annotations},
+  author        = {Janouskova, Klara and Moravcikova, Zuzana and Kisel, Nikita and Matas, Jiri},
+  journal       = {arXiv preprint arXiv:2612.35003},
+  eprint        = {2612.35003},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV},
+  year          = {2026}
 }
 ```
 
