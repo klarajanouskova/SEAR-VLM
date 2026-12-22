@@ -49,12 +49,12 @@ To evaluate a released model, pass its release folder or Hub address as `ckpt_di
 # region runner
 python scripts/eval/run.py --config-name eval/sear_region \
     model.kind=checkpoint model.recipe=aaai_s1_qwen_large_hn \
-    model.ckpt_dir=hf://<org>/<repo> model.label=aaai_s1_qwen_large_hn
+    model.ckpt_dir=hf://Klarka/SEAR-SigLIP2 model.label=aaai_s1_qwen_large_hn
 
 # dense runner
 python scripts/eval/dense_bench.py --config-name eval/aaai_fg_ovd \
     eval/aaai_ckpt@aaai_ckpt=aaai_s1_qwen_large_hn models.device=cuda \
-    encoders.finetuned.0.ckpt_dir=hf://<org>/<repo>
+    encoders.finetuned.0.ckpt_dir=hf://Klarka/SEAR-SigLIP2
 ```
 
 ## Examples
