@@ -1,0 +1,55 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Serve SEAR-VLM website (localhost:8000)",
+      "type": "shell",
+      "command": "python3 -m http.server 8000 --bind 127.0.0.1",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "problemMatcher": [],
+      "runOptions": {
+        "instanceLimit": 1
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
+      "label": "Show SEAR-VLM website (serve + open browser)",
+      "detail": "Starts the static server on http://localhost:8000 and opens index.html in the browser. Stop it by killing the task terminal.",
+      "type": "shell",
+      "command": "python3 -m http.server 8000 --bind 127.0.0.1",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "osx": {
+        "command": "python3 -m http.server 8000 --bind 127.0.0.1 & SERVER_PID=$!; sleep 1; open http://localhost:8000/index.html; wait $SERVER_PID"
+      },
+      "linux": {
+        "command": "python3 -m http.server 8000 --bind 127.0.0.1 & SERVER_PID=$!; sleep 1; xdg-open http://localhost:8000/index.html; wait $SERVER_PID"
+      },
+      "windows": {
+        "command": "Start-Process 'http://localhost:8000/index.html'; python -m http.server 8000 --bind 127.0.0.1"
+      },
+      "isBackground": true,
+      "problemMatcher": [],
+      "runOptions": {
+        "instanceLimit": 1
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>SEAR-VLM: Semantic Embedding for Any Region</title>
+  <meta name="description" content="SEAR-VLM turns a pretrained vision–language model into a region encoder by conditioning its pooling head on the query region. The image is encoded once; each box or mask gets one text-aligned embedding. Trained on the STRAP dataset." />
+
+
+  <link rel="icon" type="image/png" href="assets/images/vrg_favicon.png" />
+  <link rel="stylesheet" href="src/styles.css?v=8" />
+  <script src="src/main.js?v=1"></script>
+</head>
+<body>
+
+<!-- ===================== NAV ===================== -->
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a href="#" class="nav-brand" onclick="window.scrollTo({top:0,behavior:'smooth'});return false;">SEAR-VLM</a>
+    <div class="nav-links">
+      <div class="nav-sections">
+        <a href="#abstract" class="nav-link">About</a>
+        <a href="#method"   class="nav-link">Method</a>
+        <a href="#results"  class="nav-link">Results</a>
+        <a href="#strap"    class="nav-link">STRAP</a>
+        <a href="#release"  class="nav-link">Release</a>
+        <a href="#citation" class="nav-link">Cite</a>
+      </div>
+      <!-- TODO: enable once the arXiv link exists -->
+      <a class="btn btn-primary btn-sm" href="#" style="pointer-events:none;opacity:0.5;" aria-disabled="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        Paper
+      </a>
+      <a class="btn btn-explore btn-sm" href="https://klarajanouskova.github.io/STRAP/" target="_blank" rel="noopener">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        STRAP
+      </a>
+      <a class="btn btn-hf btn-sm" href="https://huggingface.co/datasets/vrg-prague/STRAP" target="_blank" rel="noopener">
+        <img src="assets/images/hf_logo.svg" alt="" width="15" height="14">
+        Dataset
+      </a>
+      <a class="btn btn-dark btn-sm" href="https://github.com/klarajanouskova/SEAR-VLM" target="_blank" rel="noopener">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577v-2.234c-3.338.724-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0 1 12 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+        Code
+      </a>
+      <button class="theme-toggle" id="theme-toggle" aria-label="Toggle dark mode">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg class="icon-sun"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+      </button>
+    </div>
+  </div>
+</nav>
+
+<!-- ===================== ABOVE FOLD ===================== -->
+<div class="above-fold">
+
+<header class="hero">
+  <div class="container">
+    <span class="venue-badge">AAAI 2027</span>
+    <h1 class="paper-title">
+      <span class="strap-gradient" style="font-size:1.25em;">SEAR-VLM</span><br>Semantic Embedding for Any Region<br>Learned with Structured MLLM Annotations
+    </h1>
+    <div class="authors">
+      <span class="author">Klara Janouskova<sup>*</sup> <a href="mailto:janoukl1@fel.cvut.cz" title="Point of contact: janoukl1@fel.cvut.cz" style="font-size:0.75em;vertical-align:super;text-decoration:none;">✉</a></span>
+      <span class="author">Zuzana Moravcikova<sup>*</sup></span>
+      <span class="author">Nikita Kisel</span>
+      <span class="author">Jiri Matas</span>
+    </div>
+    <div class="affiliations"><img class="affil-logo" src="assets/images/vrg_favicon.png" alt="VRG logo"> Visual Recognition Group, Czech Technical University in Prague &nbsp;·&nbsp; <sup>*</sup> Equal contribution</div>
+    <div class="links">
+      <!-- TODO: enable once the arXiv link exists -->
+      <a class="btn btn-primary" href="#" style="pointer-events:none;opacity:0.5;" aria-disabled="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        Paper
+      </a>
+      <a class="btn btn-explore" href="https://klarajanouskova.github.io/STRAP/" target="_blank" rel="noopener">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        STRAP Project Page
+      </a>
+      <a class="btn btn-hf" href="https://huggingface.co/datasets/vrg-prague/STRAP" target="_blank" rel="noopener">
+        <img src="assets/images/hf_logo.svg" alt="" width="17" height="16">
+        STRAP Dataset
+      </a>
+      <a class="btn btn-dark" href="https://github.com/klarajanouskova/SEAR-VLM" target="_blank" rel="noopener">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577v-2.234c-3.338.724-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0 1 12 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+        Code
+      </a>
+    </div>
+  </div>
+</header>
+
+<div class="teaser">
+  <div class="container">
+    <p class="teaser-hook-title">Encode the image once, get a text-aligned embedding for any box or mask</p>
+    <p class="teaser-hook-sub">SEAR-VLM turns a pretrained contrastive VLM into a region encoder by conditioning its pooling head on the query region. The backbone and the text embedding space stay fixed; each extra region costs one lightweight pooling pass over cached patch tokens.</p>
+    <p class="teaser-hook-diff"><strong>What's different:</strong> contrastive VLMs are trained for one global vector per image. Existing ways of getting a region embedding out of them either pay an encoder pass per region or stay training-free, limited to what image-level supervision taught the model.</p>
+    <div class="diff-strip">
+      <div class="diff-card diff-bad">
+        <span class="diff-head"><span class="diff-mark">✕</span> Condition the input or the encoder</span>
+        <ul>
+          <li>Crops, visual prompts, or a mask channel fed into the encoder: one full encoder pass (or a test-time optimization) per region</li>
+          <li>Cost grows linearly with the number of regions in the image</li>
+        </ul>
+      </div>
+      <div class="diff-card diff-bad">
+        <span class="diff-head"><span class="diff-mark">✕</span> Training-free readouts</span>
+        <ul>
+          <li>Reuse post-encoder features, but stay constrained to representations learned from image-level supervision</li>
+          <li>Each trades one benchmark group for another: localization is bought by giving up phrase-level language</li>
+        </ul>
+      </div>
+      <div class="diff-card diff-good">
+        <span class="diff-head"><span class="diff-mark">✓</span> SEAR-VLM: a trained, region-conditioned pooling head</span>
+        <ul>
+          <li>The region enters as an attention mask over cached patch tokens: boxes and masks alike, no re-encoding, no new parameters</li>
+          <li>The head is finetuned with region–text supervision from STRAP; the text space is never modified</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="teaser-fig">
+    <a class="teaser-fig-light" href="assets/images/method_pipeline.svg" target="_blank" title="Open full-size figure"><img src="assets/images/method_pipeline.svg" alt="The SEAR-VLM pipeline instantiated on SigLIP2: a frozen ViT encoder maps the image to cached patch tokens; a trainable MAP head, conditioned on region masks or boxes through an additive attention mask, pools one embedding per region, which is scored against the frozen text encoder's embeddings in the shared space."></a>
+    <a class="teaser-fig-dark" href="assets/images/method_pipeline_dark.svg" target="_blank" title="Open full-size figure"><img src="assets/images/method_pipeline_dark.svg" alt="The SEAR-VLM pipeline instantiated on SigLIP2: a frozen ViT encoder maps the image to cached patch tokens; a trainable MAP head, conditioned on region masks or boxes through an additive attention mask, pools one embedding per region, which is scored against the frozen text encoder's embeddings in the shared space."></a>
+  </div>
+  <div class="container teaser-strap">
+    <p class="teaser-hook-diff"><strong>Supervised by <a href="#strap">STRAP</a>:</strong> the region–text pairs come from STRAP (STructured Region Annotations single Pass), a dataset of 2M web images annotated with no human labels. A single pass of an open-weight MLLM, given a fixed prompt and JSON schema, returns one machine-readable record per image that jointly localizes and describes its objects: a box, a label hierarchy from basic to finest level, attributes, parts, a free-form description and the categories each object could be confused with. One call replaces the separate captioning, parsing and localization stages of multi-stage annotation pipelines.</p>
+    <div class="teaser-strap-fig">
+      <a class="teaser-fig-light" href="#strap" title="More on STRAP"><img src="assets/images/strap_pipeline.svg" alt="The STRAP annotation pipeline: each of 2M web images goes once, with a fixed prompt and JSON schema, through a frozen MLLM annotator, which returns one structured record per image with image-level fields and, for every object, fields such as a description, parts and confusable categories."></a>
+      <a class="teaser-fig-dark" href="#strap" title="More on STRAP"><img src="assets/images/strap_pipeline_dark.svg" alt="The STRAP annotation pipeline: each of 2M web images goes once, with a fixed prompt and JSON schema, through a frozen MLLM annotator, which returns one structured record per image with image-level fields and, for every object, fields such as a description, parts and confusable categories."></a>
+    </div>
+  </div>
+  <button class="scroll-arrow" onclick="document.getElementById('abstract').scrollIntoView({behavior:'smooth'})" aria-label="Scroll to content">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+  </button>
+</div>
+
+</div><!-- /.above-fold -->
+
+
+<!-- ===================== ABSTRACT ===================== -->
+<section id="abstract">
+  <div class="container">
+    <span class="section-label">Overview</span>
+    <h2>SEAR-VLM in Numbers</h2>
+    <p>SEAR-SigLIP2, with only the pooling head finetuned on <a href="#strap">STRAP</a>:</p>
+    <div class="stat-cards" style="margin-top:1.25rem;">
+      <div class="stat-card">
+        <span class="stat-number">+15.6</span>
+        <span class="stat-label">points over frozen SigLIP2 <span class="stat-aside">mean of five fine-grained language benchmarks</span></span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-number">+11.8</span>
+        <span class="stat-label">points over frozen SigLIP2 <span class="stat-aside">mean of seven open-vocabulary region-recognition benchmarks</span></span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-number">~0.06&nbsp;ms</span>
+        <span class="stat-label">per extra region on an A100 <span class="stat-aside">vs. 7.1 ms for crop re-encoding</span></span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-number">12.6M</span>
+        <span class="stat-label">trainable parameters <span class="stat-aside">the SigLIP2-L pooling head alone</span></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== METHOD ===================== -->
+<section id="method">
+  <div class="container">
+    <span class="section-label">Method</span>
+    <h2>A Region-Conditioned Pooling Head</h2>
+    <p>A contrastive VLM has an image encoder that maps an image to patch tokens, a pooling operator that reduces them to one embedding, and a text encoder that maps a string into the same space. SEAR-VLM changes only what the pooling operator attends to. The region is consumed by the pooling head alone, so the encoder runs once per image, with the keys and values of its patch tokens cached, and each region adds one batched pooling pass, with no backward pass and no crop re-encoding.</p>
+
+    <div class="pull-quote">A pretrained SigLIP2 is a strong initialization for a region encoder: region–text supervision, not backbone modification, unlocks it.</div>
+
+    <div class="contribution-grid" style="margin-top:2rem;">
+      <div class="contribution-card">
+        <span class="contribution-number">①</span>
+        <div class="contribution-title">Region readout</div>
+        <p>On SigLIP2 the pooling operator is the pretrained multi-head attention pooling (MAP) head, architecturally unchanged. The region enters as an additive attention mask: 0 on the patches it covers, −∞ elsewhere. A region covers the patches it overlaps by at least 25% of their area; boxes and masks are handled identically. All regions of an image are pooled in one batched pass.</p>
+      </div>
+      <div class="contribution-card">
+        <span class="contribution-number">②</span>
+        <div class="contribution-title">Training objective</div>
+        <p>The pairwise sigmoid loss of SigLIP2 over region–text pairs, with scale and bias initialized from the pretrained model. Each region's text is sampled from a basic-level label, a finest-level label, or a free-form description; STRAP's <em>confusable-with</em> categories are added as negative-only texts.</p>
+      </div>
+      <div class="contribution-card">
+        <span class="contribution-number">③</span>
+        <div class="contribution-title">What is trained</div>
+        <p><strong>SEAR-SigLIP2</strong> trains the pooling head alone. <strong>SEAR-SigLIP2-LoRA</strong> also adds low-rank adapters to the vision blocks (15.7M trainable). The text encoder is frozen in both. A copy of the head can be trained instead, leaving the whole-image embedding untouched.</p>
+      </div>
+      <div class="contribution-card">
+        <span class="contribution-number">④</span>
+        <div class="contribution-title">Other backbones</div>
+        <p>The recipe needs only patch tokens and a trainable pooling operator. On CLS-token backbones (CLIP and DINOv3 with its text-aligned head), the final attention block is reinterpreted as the pooling head, giving <strong>SEAR-CLIP</strong> and <strong>SEAR-DINOv3</strong>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== RESULTS ===================== -->
+<section id="results">
+  <div class="container">
+    <span class="section-label">Results</span>
+    <h2>Region Recognition Across 5 Tasks</h2>
+    <p>All SigLIP2 models use SigLIP2-L/16-384. <em>SigLIP2 – baseline</em> is the released model under the same region-conditioned readout with nothing trained. Regions are ground-truth masks or boxes unless noted. Full protocols, per-domain breakdowns and ablations are in the paper.</p>
+
+    <figure class="paper-fig paper-fig--narrow">
+      <a class="teaser-fig-light" href="assets/images/results_radar.png" target="_blank" title="Open full-size figure"><img src="assets/images/results_radar.png" alt="Radar chart over ten benchmarks: SEAR-SigLIP2 forms the outer ring on every benchmark, and SEAR-CLIP outperforms all CLIP-based baselines." loading="lazy"></a>
+      <a class="teaser-fig-dark" href="assets/images/results_radar_dark.png" target="_blank" title="Open full-size figure"><img src="assets/images/results_radar_dark.png" alt="Radar chart over ten benchmarks: SEAR-SigLIP2 forms the outer ring on every benchmark, and SEAR-CLIP outperforms all CLIP-based baselines." loading="lazy"></a>
+    </figure>
+    <p class="fig-caption"><span class="fig-label">Ten benchmarks, five tasks.</span> The outer ring is the top score, reached by SEAR-SigLIP2 on every benchmark. SEAR-CLIP outperforms all baselines with the same backbone. Benchmark names carry the min–max of the main metric.</p>
+
+    <h3 style="margin-top:2.75rem;">What Region Tuning Changes</h3>
+    <p>Each row is one benchmark: the frozen SigLIP2 readout against SEAR-SigLIP2 with only the pooling head trained.</p>
+    <div class="viz" id="viz-siglip" data-label="Dot plot of the SigLIP2 baseline against SEAR-SigLIP2 on 17 benchmark rows. SEAR-SigLIP2 is higher on all 14 region rows and lower on the three dominant-object controls.">
+      <div class="viz-legend">
+        <span><i class="viz-key viz-key--base"></i>SigLIP2 – baseline</span>
+        <span><i class="viz-key viz-key--ours"></i>SEAR-SigLIP2 (head only)</span>
+      </div>
+      <div class="viz-plot"></div>
+      <div class="viz-tip" hidden></div>
+    </div>
+    <p class="fig-caption"><span class="fig-label">Gains on every region benchmark, losses on the controls.</span> Head-only tuning gains 11 to 20 points on fine-grained language and 3.5 to 19.8 on category naming, and nearly doubles mIoU with class-agnostic SAM2 proposals. Where the region is the dominant object, which the original SigLIP2 embedding was optimized for, it loses, at worst by 7.6 points on ImageNet-A; the trunk stays untouched, so the pretrained head can still serve whole-image queries from the same encoder pass. Hover a row for the LoRA variant, which stays within 1.5 points of head-only tuning on the region benchmarks.</p>
+    <details class="viz-numbers">
+      <summary>Show the numbers</summary>
+    <div class="table-scroll">
+      <table class="data-table results">
+        <thead>
+          <tr><th>Top-1 accuracy</th><th>PhraseCut</th><th>RefCOCO</th><th>RefCOCO+</th><th>RefCOCOg</th><th>FG-OVD</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>SigLIP2 – baseline</td><td>55.7</td><td>45.6</td><td>49.5</td><td>59.6</td><td>35.6</td></tr>
+          <tr class="ours"><td>SEAR-SigLIP2</td><td><strong>73.4</strong></td><td>62.0</td><td><strong>60.7</strong></td><td>72.6</td><td>55.4</td></tr>
+          <tr class="ours"><td>SEAR-SigLIP2-LoRA</td><td>72.8</td><td><strong>63.3</strong></td><td>59.5</td><td><strong>73.8</strong></td><td><strong>56.9</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="table-scroll">
+      <table class="data-table results">
+        <thead>
+          <tr><th>Top-1 accuracy</th><th>COCO</th><th>LVIS</th><th>SACo</th><th>ReIN-hard</th><th>VG-5k</th><th>Stuff-171</th><th>Object-81</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>SigLIP2 – baseline</td><td>67.2</td><td>41.1</td><td>55.9</td><td>58.4</td><td>38.3</td><td>32.3</td><td>70.5</td></tr>
+          <tr class="ours"><td>SEAR-SigLIP2</td><td>77.2</td><td>49.7</td><td>59.4</td><td><strong>68.7</strong></td><td>57.0</td><td>52.1</td><td>82.1</td></tr>
+          <tr class="ours"><td>SEAR-SigLIP2-LoRA</td><td><strong>78.5</strong></td><td><strong>50.0</strong></td><td><strong>60.2</strong></td><td>67.3</td><td><strong>57.1</strong></td><td><strong>52.9</strong></td><td><strong>82.4</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="table-scroll">
+      <table class="data-table results">
+        <thead>
+          <tr><th></th><th colspan="3">Dominant-object controls, top-1</th><th colspan="2">SAM2 proposals, mIoU</th></tr>
+          <tr><th></th><th>IN-S<sub>919</sub></th><th>IN-A</th><th>ObjectNet</th><th>Stuff-171</th><th>Object-81</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>SigLIP2 – baseline</td><td><strong>86.9</strong></td><td><strong>73.7</strong></td><td><strong>64.5</strong></td><td>17.0</td><td>24.1</td></tr>
+          <tr class="ours"><td>SEAR-SigLIP2</td><td>84.9</td><td>66.1</td><td>58.7</td><td>31.9</td><td>43.7</td></tr>
+          <tr class="ours"><td>SEAR-SigLIP2-LoRA</td><td>84.5</td><td>63.4</td><td>59.7</td><td><strong>32.8</strong></td><td><strong>44.6</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+    </details>
+
+    <figure class="paper-fig paper-fig--narrow">
+      <a class="teaser-fig-light" href="assets/images/ovseg_horse.png" target="_blank" title="Open full-size figure"><img src="assets/images/ovseg_horse.png" alt="Zero-shot open-vocabulary segmentation on a COCO-Stuff image of a person and a horse in a pasture: the frozen SigLIP2 readout mislabels much of the scene, while SEAR-SigLIP2 closely follows the ground truth." loading="lazy"></a>
+      <a class="teaser-fig-dark" href="assets/images/ovseg_horse_dark.png" target="_blank" title="Open full-size figure"><img src="assets/images/ovseg_horse_dark.png" alt="Zero-shot open-vocabulary segmentation on a COCO-Stuff image of a person and a horse in a pasture: the frozen SigLIP2 readout mislabels much of the scene, while SEAR-SigLIP2 closely follows the ground truth." loading="lazy"></a>
+    </figure>
+    <p class="fig-caption"><span class="fig-label">Zero-shot open-vocabulary segmentation on COCO-Stuff-171.</span> Both models label the same class-agnostic SAM2 proposals; only the region embedding differs.</p>
+
+    <h3 style="margin-top:2.75rem;">Comparison to Prior Region Methods</h3>
+    <p>Prior region methods were proposed for CLIP, so SEAR-VLM is also instantiated on CLIP-L/14-336 and only the readout changes. All baseline values come from our evaluation under one shared protocol, with open configuration choices resolved in the baselines' favor.</p>
+    <div class="viz" id="viz-clip" data-label="Dot plot of SEAR-CLIP against six prior CLIP-based region readouts on twelve benchmarks. SEAR-CLIP is highest on all ten region benchmarks and not on the two dominant-object controls.">
+      <div class="viz-legend">
+        <span data-s="0" tabindex="0"><i class="viz-key viz-key--s0"></i>[CLS] pooling</span>
+        <span data-s="1" tabindex="0"><i class="viz-key viz-key--s1"></i>Crop</span>
+        <span data-s="2" tabindex="0"><i class="viz-key viz-key--s2"></i>MaskCLIP value pooling</span>
+        <span data-s="3" tabindex="0"><i class="viz-key viz-key--s3"></i>MaskInversion</span>
+        <span data-s="4" tabindex="0"><i class="viz-key viz-key--s4"></i>TextRegion</span>
+        <span data-s="5" tabindex="0"><i class="viz-key viz-key--s5"></i>Alpha-CLIP-L</span>
+        <span><i class="viz-key viz-key--ours"></i>SEAR-CLIP</span>
+      </div>
+      <div class="viz-plot"></div>
+      <div class="viz-tip" hidden></div>
+    </div>
+    <p class="fig-caption"><span class="fig-label">Backbone-controlled comparison on CLIP-L/14-336.</span> SEAR-CLIP is best on all ten region benchmarks, by 0.4 to 16.6 points over the best prior method. On the two dominant-object controls it is not. Hover a row to see every value, or a method in the legend to pick out its dots.</p>
+    <details class="viz-numbers">
+      <summary>Show the numbers</summary>
+    <div class="table-scroll">
+      <table class="data-table results">
+        <thead>
+          <tr><th>CLIP-L/14-336</th><th>COCO</th><th>LVIS</th><th>VG-5k</th><th>RefCOCO</th><th>RefCOCO+</th><th>RefCOCOg</th><th>PhraseCut</th><th>FG-OVD</th><th>Stuff-171</th><th>Object-81</th><th>IN-A</th><th>ObjNet</th></tr>
+        </thead>
+        <tbody>
+          <tr class="group-header"><td colspan="13">Training-free</td></tr>
+          <tr><td>[CLS] pooling</td><td>23.4</td><td>7.0</td><td>19.2</td><td>43.6</td><td>46.2</td><td>59.3</td><td>47.2</td><td>27.3</td><td>16.9</td><td>41.0</td><td>53.2</td><td>51.6</td></tr>
+          <tr><td>Crop</td><td>49.5</td><td>18.5</td><td>35.2</td><td>32.6</td><td>37.6</td><td>56.2</td><td>45.7</td><td>40.0</td><td>20.1</td><td>48.5</td><td>47.3</td><td><strong>52.9</strong></td></tr>
+          <tr><td>MaskCLIP value pooling</td><td>24.6</td><td>9.0</td><td>17.0</td><td>36.1</td><td>37.9</td><td>41.6</td><td>43.8</td><td>23.7</td><td>12.9</td><td>36.3</td><td>19.7</td><td>17.3</td></tr>
+          <tr><td>MaskInversion</td><td>57.0</td><td>32.6</td><td>45.6</td><td>38.6</td><td>43.3</td><td>51.9</td><td>60.4</td><td>41.3</td><td>38.4</td><td>68.6</td><td>54.0</td><td>46.1</td></tr>
+          <tr><td>TextRegion</td><td>56.7</td><td>34.9</td><td>46.8</td><td>43.1</td><td>46.0</td><td>48.3</td><td>66.7</td><td>41.5</td><td>43.5</td><td>72.3</td><td>54.1</td><td>47.2</td></tr>
+          <tr class="group-header"><td colspan="13">Trained</td></tr>
+          <tr><td>Alpha-CLIP-L</td><td>45.2</td><td>29.1</td><td>38.8</td><td>39.7</td><td>40.6</td><td>56.7</td><td>70.6</td><td>39.5</td><td>29.9</td><td>55.9</td><td><strong>59.5</strong></td><td>48.6</td></tr>
+          <tr class="ours"><td>SEAR-CLIP</td><td><strong>73.6</strong></td><td><strong>41.5</strong></td><td><strong>52.4</strong></td><td><strong>53.9</strong></td><td><strong>55.0</strong></td><td><strong>68.0</strong></td><td><strong>71.0</strong></td><td><strong>45.5</strong></td><td><strong>49.3</strong></td><td><strong>78.4</strong></td><td>51.4</td><td>49.1</td></tr>
+        </tbody>
+      </table>
+    </div>
+    </details>
+
+    <h3 style="margin-top:2.75rem;">Cost per Region</h3>
+    <div class="viz">
+      <div class="viz-bars" role="img" aria-label="Per-region cost: region-conditioned pooling about 0.06 ms, crop re-encoding 7.1 ms, MaskInversion 13.6 ms.">
+        <div>
+          <div class="viz-bar-name">Region-conditioned pooling (SEAR-VLM)<small>One feed-forward pass of the head over cached tokens</small></div>
+          <div class="viz-bar-track"><span class="viz-bar viz-bar--ours" style="width:0.31%"></span><span class="viz-bar-val">~0.06 ms</span></div>
+        </div>
+        <div>
+          <div class="viz-bar-name">Crop re-encoding<small>A full image-encoder pass per region</small></div>
+          <div class="viz-bar-track"><span class="viz-bar" style="width:36.54%"></span><span class="viz-bar-val">7.1 ms</span></div>
+        </div>
+        <div>
+          <div class="viz-bar-name">MaskInversion<small>Backward passes and test-time optimization per region</small></div>
+          <div class="viz-bar-track"><span class="viz-bar" style="width:70.00%"></span><span class="viz-bar-val">13.6 ms</span></div>
+        </div>
+      </div>
+    </div>
+    <p class="fig-caption"><span class="fig-label">Time per additional region, measured on one A100 over full COCO val2017</span> with SigLIP2-L at 384px. The gap of over 100× compounds linearly with region density.</p>
+  </div>
+</section>
+
+<!-- ===================== STRAP ===================== -->
+<section id="strap">
+  <div class="container">
+    <span class="section-label">Training Data</span>
+    <h2>Supervised by STRAP</h2>
+    <p>SEAR-VLM is trained on <strong>STRAP</strong> (STructured Region Annotations single Pass) and on nothing else. The annotator is Qwen3.6-35B-A3B, frozen. The 2M web images are 1M each from CC3M and DataComp-1B; only the images of those corpora are used, not their captions.</p>
+
+    <figure class="paper-fig">
+      <a class="teaser-fig-light" href="assets/images/strap_annotation.svg" target="_blank" title="Open full-size figure"><img src="assets/images/strap_annotation.svg" alt="The STRAP annotation pipeline: each of 2M web images goes once, with a fixed prompt and JSON schema, through a frozen MLLM annotator, which returns one structured record per image with image-level fields and, for every object, a box, label hierarchy, attributes, parts, associated items and confusable categories. Below, the record for a photo of a person photographing two elephants from a safari vehicle." loading="lazy"></a>
+      <a class="teaser-fig-dark" href="assets/images/strap_annotation_dark.svg" target="_blank" title="Open full-size figure"><img src="assets/images/strap_annotation_dark.svg" alt="The STRAP annotation pipeline: each of 2M web images goes once, with a fixed prompt and JSON schema, through a frozen MLLM annotator, which returns one structured record per image with image-level fields and, for every object, a box, label hierarchy, attributes, parts, associated items and confusable categories. Below, the record for a photo of a person photographing two elephants from a safari vehicle." loading="lazy"></a>
+    </figure>
+    <p class="fig-caption"><span class="fig-label">One pass, one record per image.</span> (a) The annotator emits every field together, bound to shared object ids. (b) Part of the record for one image: the image-level fields and the card for object 1. SEAR-VLM trains on the object boxes, their labels and descriptions, and their confusable categories; parts, attributes and image-level fields are in the records but unused.</p>
+
+    <p>STRAP has its own <a href="https://klarajanouskova.github.io/STRAP/" target="_blank" rel="noopener">project page</a>, with the annotation pipeline, the record schema and a gallery of real records; the dataset is on <a href="https://huggingface.co/datasets/vrg-prague/STRAP" target="_blank" rel="noopener">Hugging Face</a>.</p>
+  </div>
+</section>
+
+<!-- ===================== RELEASE ===================== -->
+<section id="release">
+  <div class="container">
+    <span class="section-label">Release &amp; Citation</span>
+    <h2>What Is Available</h2>
+
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr><th>Item</th><th>Status</th><th>Where</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>STRAP annotations, prompt and JSON schema</td><td>See the STRAP page</td><td><a href="https://huggingface.co/datasets/vrg-prague/STRAP" target="_blank" rel="noopener">Hugging Face</a> · <a href="https://klarajanouskova.github.io/STRAP/" target="_blank" rel="noopener">project page</a></td></tr>
+          <!-- TODO: link each row once it is public -->
+          <tr><td>Paper</td><td>Coming soon</td><td>arXiv</td></tr>
+          <tr><td>SEAR-VLM code</td><td>Released</td><td><a href="https://github.com/klarajanouskova/SEAR-VLM" target="_blank" rel="noopener">GitHub</a></td></tr>
+          <tr><td>Model weights</td><td>Coming soon</td><td>TBA</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="notice-box">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px;"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <div>
+        <strong>Questions about SEAR-VLM?</strong> <a href="mailto:janoukl1@fel.cvut.cz">Drop us a line</a>.
+      </div>
+    </div>
+
+    <h3 id="citation" style="margin-top:2.75rem;scroll-margin-top:62px;">BibTeX</h3>
+    <p>If you use this work, please cite:</p>
+    <div class="bibtex-wrapper">
+      <!-- TODO: replace with the real citation once the paper is public -->
+      <pre class="bibtex-block" id="bibtex">@article{janouskova2026sear,
+  author  = {Janouskova, Klara and Moravcikova, Zuzana and Kisel, Nikita and Matas, Jiri},
+  journal = {arXiv preprint},
+  title   = {SEAR-VLM: Semantic Embedding for Any Region Learned with Structured MLLM Annotations},
+  year    = {2026}
+}</pre>
+      <button class="copy-btn" onclick="copyBibtex()" id="copyBtn">
+        <svg id="copyIcon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+        </svg>
+        <span id="copyLabel">Copy</span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== FOOTER ===================== -->
+<footer>
+  <div class="container">
+    <div class="footer-links">
+      <a class="footer-link" href="#" style="pointer-events:none;opacity:0.5;" aria-disabled="true">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        Paper (arXiv)
+      </a>
+      <a class="footer-link" href="https://klarajanouskova.github.io/STRAP/" target="_blank" rel="noopener">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        STRAP Project Page
+      </a>
+      <a class="footer-link" href="https://huggingface.co/datasets/vrg-prague/STRAP" target="_blank" rel="noopener">
+        <img src="assets/images/hf_logo.svg" alt="" width="16" height="15">
+        STRAP Dataset
+      </a>
+      <a class="footer-link" href="mailto:janoukl1@fel.cvut.cz">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+        Contact
+      </a>
+    </div>
+    <a class="footer-vrg" href="https://vrg.fel.cvut.cz/" target="_blank" rel="noopener" title="Visual Recognition Group">
+      <img src="assets/images/vrg_favicon.png" alt="VRG logo">
+    </a>
+    <p style="color:var(--subtle);font-size:0.78rem;">Visual Recognition Group · Czech Technical University in Prague</p>
+    <p style="color:var(--subtle);font-size:0.74rem;margin-top:0.4rem;">Website released under the <a href="https://opensource.org/license/mit" target="_blank" rel="noopener">MIT License</a></p>
+  </div>
+</footer>
+
+<script src="src/charts.js?v=2"></script>
+</body>
+</html>
