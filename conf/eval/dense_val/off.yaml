@@ -1,0 +1,7 @@
+# Dev validation disabled (the pre-existing behaviour: select on in-store metrics).
+#
+# Only for reproducing an old run or debugging the training loop without the probe.
+# For anything you intend to draw a conclusion from, use `default` — selecting on
+# the annotation store inverts against downstream past the peak (see default.yaml).
+enabled: false
+benchmarks: []

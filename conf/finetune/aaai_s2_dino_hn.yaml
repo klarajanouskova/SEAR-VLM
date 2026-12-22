@@ -1,0 +1,19 @@
+# @package _global_
+# AAAI stage-2, DINOv3.txt-L, WITH style-matched hard negatives.
+# See aaai_s2.yaml for the full recipe. Note the loss is in_batch_infonce
+# instead of in_batch_siglip.
+defaults:
+  - aaai_s2
+  - _self_
+models:
+  default_backbone: dinov3txt
+loss:
+  name: in_batch_infonce
+  kwargs:
+    symmetric: true
+region:
+  hard_negatives: true
+logging:
+  project_name: sear-vlm
+  project: sear-vlm
+  exp: aaai_ablation_clip_dino

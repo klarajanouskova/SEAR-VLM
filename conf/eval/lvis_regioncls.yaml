@@ -1,0 +1,72 @@
+# @package _global_
+# LVIS v1 zero-shot region classification (CLOC Table-2 protocol).
+#
+# Classify every GT LVIS val region against the fixed 1203-class vocabulary
+# with the conditioned MAP head, box- AND mask-conditioned, plus the internal
+# baseline readouts (crop+resize, unconditioned MAP head, GAP, TextRegion-style
+# value pooling) under the identical frozen text pipeline. Primary metric:
+# mAcc (macro per-class top-1) with the rare/common/frequent decomposition
+# (rare = headline); secondary top-5 mAcc; supplementary COCO-style size bands
+# + patches-per-region histogram (small-object stress test).
+# Data prerequisites: see docs/datasets.md and the Data section of docs/evaluation.md.
+#
+# Run (CPU smoke, stratified subset):
+#   python scripts/eval/dense_bench.py --config-name eval/lvis_regioncls limit=2
+# GPU (full val = 19 809 images / 244 707 regions):
+#   python scripts/eval/dense_bench.py --config-name eval/lvis_regioncls \
+#       models.device=cuda                                   # config default limit
+#   python scripts/eval/dense_bench.py --config-name eval/lvis_regioncls \
+#       models.device=cuda limit=-1
+#
+# NOTE the paper number must use limit=-1 — any subset (even the stratified
+# one used here) changes the per-class instance counts behind the macro mean.
+defaults:
+  - dense_bench
+  - _self_
+
+out_subdir: lvis_regioncls
+limit: 2000            # images; class-stratified by rarest-category-per-image; -1 = all
+viz_examples: 4
+# Per-image results for every scored unit (see the knob's doc in dense_bench.yaml
+# and evaluation/dense/predictions_sink.py). ON for this bench: these runs are
+# expensive and their per-unit breakdowns are what the paper analysis needs.
+save_predictions: true
+
+# Protocol constants shared by every LVIS config. The benchmark entries below
+# (and in the configs that restate the list) reference them, so a command-line
+# override such as `protocol.template="a photo of a {}."` reaches every entry.
+protocol:
+  # Frozen text pipeline: SigLIP's own zero-shot template; per-synonym
+  # embeddings are averaged per class.
+  template: "This is a photo of {}."
+
+benchmarks:
+  - dataset: lvis
+    split: val
+    tasks:
+      lvis_region_recognition:
+        # Conditioning variants of the main (MAP-head region_pool) readout.
+        sources: [box, mask]
+        # Frozen region→patch conversion: boxes = any-overlap (min_overlap=0),
+        # masks = patch coverage >= mask_threshold, box→centre fallback (>= 1 patch).
+        mask_threshold: 0.25
+        # Parenthetical WordNet glosses stripped from class names
+        # (keep_parenthetical=true is the recorded ablation).
+        keep_parenthetical: false
+        template: ${protocol.template}
+        # Internal baseline rows (same frozen backbone, same text pipeline).
+        baselines: [crop, map_global, gap, value_pool]
+
+# Lean, resilient encoder set:
+# the base reference only. A missing checkpoint is skipped with a warning; add
+# a finetuned column exactly as in eval/dense_bench.yaml, e.g.:
+#   finetuned:
+#     - label: "S1 Qwen large (HN)"
+#       config_name: finetune/aaai_s1_qwen_large_hn
+#       ckpt_dir: ${path.ckpt}/finetune/aaai/aaai_s1_qwen_large_hn
+#       ckpt_subdir: last
+#       overrides: []
+encoders:
+  base:
+    - {backbone: siglip2_base_384, label: "base SigLIP2 @384"}
+  finetuned: []

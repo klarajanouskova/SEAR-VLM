@@ -1,0 +1,83 @@
+# @package _global_
+# Referring-expression benchmarks (RefCOCO/+/g REC + RefCOCO/PhraseCut mask-cls)
+# for the paper's MODEL-NATIVE region readout column: Alpha-CLIP-L/14@336, which
+# receives the region through its ALPHA CHANNEL before the ViT runs. Everything
+# except the encoder columns and the `readouts` lists is inherited verbatim from
+# eval/refexp_bench, so the protocol is the shipped one.
+#
+# Two columns, because `alpha` and its control live on DIFFERENT MODELS —
+# Alpha-CLIP is a separately trained backbone, not a readout of CLIP, and its
+# adapter implements no patch-bag region path, so it can only ever contribute
+# the `alpha` (and `crop`) rows. conf/eval/fg_ovd_alphaclip.yaml's header has
+# the full argument and how check_encoder_readout_support resolves the
+# per-column skips; unlike FG-OVD, the refexp axis DOES declare `crop`, so this
+# shard gets the within-model control as well:
+#
+#   AlphaCLIP-L-336 :: alpha        the method under test
+#   AlphaCLIP-L-336 :: crop         within-model control — same weights, region
+#                                   delivered as a pixel crop instead of an
+#                                   alpha channel. The tightest control there
+#                                   is: it isolates the CONDITIONING from the
+#                                   backbone, which the cross-model rows cannot.
+#   base_CLIP-L-336 :: region_pool  cross-model control (the paper table's row)
+#   base_CLIP-L-336 :: crop         crop on ordinary CLIP
+#
+# `gap` is absent from every readout list, exactly as in eval/refexp_clipl.yaml:
+# it means the mean of the region's TEXT-COMPARABLE per-patch features, produced
+# through project_patch_tokens(tokens, head=...), which neither CLIP nor
+# Alpha-CLIP overrides — it raised TypeError one minute into a run.
+# The guard added since catches it in seconds, but it RAISES rather than
+# self-heals, and rightly so: no column here could fill the promised column.
+#
+# Run (full protocol, one benchmark entry per shard):
+#   python scripts/eval/dense_bench.py --config-name eval/refexp_alphaclip \
+#       models.device=cuda limit=-1
+defaults:
+  - refexp_bench
+  - _shared/encoders_alphaclip_l_clip_l
+  - _self_
+
+out_subdir: refexp_alphaclip
+
+# Explicit -1 (all images/benchmark) so this can never silently inherit
+# refexp_bench.yaml's limit: 10 CPU-smoke default. Same value as the SigLIP2 and
+# CLIP-L pairs' actual full runs, for a directly comparable number.
+limit: -1
+
+# OFF, and stated rather than inherited. The two columns are different MODELS
+# (Alpha-CLIP's vendored OpenAI tower vs HF CLIP-L-336), so the gate in
+# evaluation/dense/trunk_sharing.py could never find them trunk-equivalent —
+# and it already declines even the base-vs-head CLIP pair on the sibling
+# eval/refexp_clipl.yaml shard.
+share_trunk: false
+
+benchmarks:
+  # The eval/refexp_bench matrix with this config's readouts. Hydra replaces a
+  # list wholesale, so the nine entries are restated; each task block is written
+  # once (&rec, &mask_cls) and aliased into every entry that runs it.
+  - dataset: refcoco
+    split: val
+    tasks:
+      refexp_rec: &rec
+        candidate_sources: [gt, mattnet]
+        readouts: [alpha, region_pool, crop]
+        readout_options: &alpha_opts
+          # Regions per Alpha-CLIP forward. Pure memory/throughput knob — the
+          # alpha path is one independent ViT forward per region (pixels are
+          # broadcast, only the alpha channel varies) — so it cannot move a
+          # number. 16 matches the refexp crop baseline's own batch size.
+          alpha_batch_size: 16
+        iou_thr: 0.5
+        min_overlap: 0.0
+      refexp_mask_cls: &mask_cls
+        readouts: [alpha, region_pool, crop]
+        readout_options: *alpha_opts
+        mask_threshold: 0.25
+  - {dataset: refcoco, split: testA, tasks: {refexp_rec: *rec}}
+  - {dataset: refcoco, split: testB, tasks: {refexp_rec: *rec}}
+  - {dataset: refcoco+, split: val, tasks: {refexp_rec: *rec, refexp_mask_cls: *mask_cls}}
+  - {dataset: refcoco+, split: testA, tasks: {refexp_rec: *rec}}
+  - {dataset: refcoco+, split: testB, tasks: {refexp_rec: *rec}}
+  - {dataset: refcocog, split: val, tasks: {refexp_rec: *rec}}
+  - {dataset: refcocog, split: test, tasks: {refexp_rec: *rec}}
+  - {dataset: phrasecut, split: test, tasks: {refexp_mask_cls: *mask_cls}}

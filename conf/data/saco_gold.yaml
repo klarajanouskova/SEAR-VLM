@@ -1,0 +1,8 @@
+defaults:
+  - base
+
+dataset: 'SACoGold'
+dataset_folder: 'SACoGold'
+# Format: '<domain>_<a|b|c>'. Domains: metaclip, sa1b, attributes,
+# crowded, wiki_common, fg_food, fg_sports_equipment.
+split: 'metaclip_a'

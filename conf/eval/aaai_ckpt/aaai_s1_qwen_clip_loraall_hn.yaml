@@ -1,0 +1,21 @@
+# @package _global_
+# One encoder column: SEAR-CLIP-LoRA (CLIP-L/14@336, LoRA r16/alpha32 on vision
+# blocks 0-22 + pooling head), at its best/ checkpoint (selected on
+# val/dev/mean). The column is rebuilt from the training recipe named in
+# `config_name`, so the strict model.safetensors load matches key for key.
+#
+# LoRA run: model.safetensors stores the PEFT `lora_*` tensors, and the recipe's
+# adapter block rebuilds that module tree before the strict load. pool_head.pt
+# alone is not enough, and any drift in rank, alpha, targets or depth fails the
+# load.
+#
+# WiSE-FT: add `+encoders.finetuned.0.wise_ft.alpha=<a>` on the command line and
+# give the column a distinct label with `encoders.finetuned.0.label=<label>`.
+encoders:
+  base: []
+  finetuned:
+    - label: aaai_s1_qwen_clip_loraall_hn
+      config_name: finetune/aaai_s1_qwen_clip_loraall_hn
+      ckpt_dir: ${path.ckpt}/finetune/aaai/aaai_s1_qwen_clip_loraall_hn
+      ckpt_subdir: best
+      overrides: []

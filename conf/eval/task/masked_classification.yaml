@@ -1,0 +1,11 @@
+# @package _group_
+# ImageNet-S masked classification (evaluation/dense/imagenet_s/).
+#
+# Like the other dense tasks the metrics are task-local (the per-class meter),
+# not registry metric specs, so this list stays empty; per-task knobs live in the
+# dataset spec's `tasks.masked_classification` block.
+#
+# Emits per conditioning/readout row (variant): top1_macro (HEADLINE - mean
+# per-class accuracy, because ImageNet-S919's per-class validation counts are
+# unequal), top1_micro, n_images, n_classes_seen.
+metrics: []

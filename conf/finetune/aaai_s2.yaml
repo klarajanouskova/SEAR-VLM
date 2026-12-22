@@ -1,0 +1,24 @@
+# @package _global_
+# AAAI STAGE-2 — clean qwen finish (paper checkpoints): CC3M-qwen 1.00M ∪
+# DataComp-qwen 1.00M, warm-started from the stage-1 BEST checkpoint
+# (resume_mode=weights: fresh optimizer/schedule/state). Hard negatives are a
+# per-variant override (aaai_s2_*_hn / _nohn).
+#
+# The two train_datasets node KEYS (datacomp_recapdiverse / cc3m_longsv) are
+# inherited from aaai_s1 as override SLOTS: here they hold the qwen 1M snapshots
+# (datacomp_qwen_aaai_1m / cc3m_qwen_aaai_1m), not the stage-1 stores. Reusing
+# the slot names keeps this the SAME recipe as stage-1 with only the data,
+# epochs, and warm-start changed — one source of truth (aaai_s1).
+defaults:
+  - aaai_s1
+  - override /data@train_datasets.datacomp_recapdiverse: datacomp_qwen_aaai_1m
+  - override /data@train_datasets.cc3m_longsv: cc3m_qwen_aaai_1m
+  - _self_
+
+epochs: 3
+# resume_from is REQUIRED at launch — pass resume_from=<stage-1 best/ dir>, i.e.
+# the stage-1 best/ dir. It is NOT declarable here as ``???``: OmegaConf merge
+# cannot let a ``???`` overwrite base.yaml's concrete ``resume_from: null``, so it
+# would silently resolve to null and the warm-start would be skipped. The
+# trainer's resume_mode=weights guard enforces it instead (fail-fast if null).
+resume_mode: weights

@@ -1,0 +1,21 @@
+# @package datasets.coco_retrieval
+defaults:
+  - /data@data: coco_instances
+  - _self_
+# COCO image-text retrieval — the IMAGE-LEVEL control for the region finetunes:
+# does teaching the MAP head to isolate a region cost the model its global
+# image-text alignment? Loaded straight from annotations/captions_val2017.json
+# (evaluation/retrieval/coco.py), 5,000 images x ~5 captions.
+#
+# NOT the Karpathy 5k test split that published COCO-retrieval numbers use, so
+# these are internally comparable (base vs finetune) rather than to the
+# literature. The composed `data` node only satisfies the run.yaml composition
+# invariant; the retrieval loader reads the annotation JSON itself.
+classnames: 'imagenet:categories'      # unused by retrieval; composition invariant
+prompt_template: "This is a photo of {c}."
+split: val
+year: 2017
+tasks:
+  retrieval:
+    ks: [1, 5, 10]
+    text_batch_size: 256

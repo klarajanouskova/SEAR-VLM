@@ -1,0 +1,54 @@
+# @package datasets.reimagenet
+defaults:
+  - /data@data: imagenet
+  - _self_
+# ReImageNet (vrg-prague/ReImageNet): multilabel reannotation of the ImageNet
+# val set. The loader hands out each image's reannotated label set (already
+# synonym-complete — no equivalence expansion); empty = category-N (scored
+# correct by real_accuracy, skipped by the ranking / threshold metrics).
+# Gated annotations: see docs/datasets.md. Loader comes from
+# conf/data/imagenet.yaml; only the annotations dir differs.
+data:
+  reimagenet_annotations_dir: ${path.data}/ReImageNet   # shared ImageNet mount is read-only
+split: test_reimagenet
+# categories.yaml is ReImageNet's own clean class name vocabulary (see
+# datasets/imagenet/imagenet_prompts.py); the published ReImageNet numbers
+# were computed against it, so it's pinned explicitly here rather than
+# left to the shared default (openai.yaml's standard OpenAI CLIP wording).
+classnames: 'imagenet:categories'
+prompt_template: "This is a photo of {c}."
+# Dense instances view (box-level region_recognition — ReImageNet ships boxes,
+# no masks). Its GT geometry comes from the reimagenet_boxes loader, NOT the
+# multilabel `data` node above; images live in the ImageNet-1k val tree (a
+# different root than the annotation file), so images_root is explicit. The HARD
+# multi-class subset (min_distinct_classes: 2 + expand_equivalents) is the one
+# the detector prediction store covers.
+instances_dataset: reimagenet
+images_root: "${path.data}/imagenet_fullres/validation"
+exclude_crowd_boxes: false
+min_distinct_classes: 2
+expand_equivalents: true
+tasks:
+  region_recognition:
+    source: box                            # ReImageNet has boxes, no masks
+    mask_threshold: 0.25
+    # gt by default; the rescoring sweep overrides region_source. Thresholds
+    # match the ReImageNet prediction-store contract (match_iou 0.5, sam 0.5/0.5).
+    region_source: gt
+    match_iou: 0.5
+    sam_mask_threshold: 0.5
+    sam_score_threshold: 0.5
+    sam_chunk_size: 32
+  multilabel:
+    target: multihot
+    # ReaL protocol thresholds + the ReaL top-1 itself; replaces the task
+    # default list (the 1000-class vocab makes best_f1's full score dump
+    # memory-heavy and the diagnostic sweep is not part of the protocol).
+    metrics:
+      - {name: counts}
+      - {name: threshold_prf1, thresholds: [0.3, 0.5, 0.7]}
+      - {name: topk_prf, ks: [1, 5]}
+      # real_top1 counts category-N (empty admissible set) as correct — the
+      # ReImageNet default, INFLATED vs published ReaL numbers; compare
+      # real_top1_labeled (standard ReaL: category-N excluded) instead.
+      - {name: real_accuracy}

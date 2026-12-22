@@ -1,0 +1,46 @@
+# @package datasets.imagenet_s
+defaults:
+  - /data@data: imagenet
+  - _self_
+# ImageNet-S919 (Gao et al.): ImageNet val re-annotated with SEMANTIC
+# SEGMENTATION masks. Loaded through the dense instances view
+# (instances_dataset: imagenet_s -> evaluation.dense.imagenet_s.samples.load_imagenet_s):
+# one EvalSample per image with a SINGLE GTInstance whose mask is the merged
+# foreground of the image's own class (possibly several disconnected components)
+# and whose box is that mask's tight box. 12,419 validation images, 919 classes.
+#
+# Two tasks, both map-head MASK region pooling on the SAME GT mask:
+#   region_recognition    — the shared region task the rest of the suite uses
+#     (COCO/SACo/VG/...). ImageNet-S is a 1-region-per-image region dataset, and
+#     unlike imagenet_a/objectnet the mask is GROUND TRUTH, so no SAM3 prompt is
+#     needed: region_source stays `gt` with source `mask`.
+#   masked_classification — the Alpha-CLIP Table-3 ablation AROUND that readout
+#     (mask_map is the same pooling; box_map/box_crop/mask_crop/mask_gap/
+#     mask_value_pool are the controlled alternatives, full_image the no-prior
+#     reference). Headline metric top1_macro.
+#
+# The composed `data` node (ImageNet1k) exists only for the run.yaml composition
+# invariant; the dense path rebuilds everything from `split` + `classnames`.
+# `classnames` picks the text vocabulary: openai = CLIP's prompt-engineered names
+# (the Alpha-CLIP protocol / head-to-head), categories = the repo's concise names.
+classnames: 'imagenet:openai'
+prompt_template: "This is a photo of {c}."
+instances_dataset: imagenet_s
+split: validation                          # only validation has public masks
+tasks:
+  region_recognition:
+    source: mask                           # ImageNet-S ships real GT masks
+    mask_threshold: 0.25
+    region_source: gt                      # ground-truth mask — no detector
+    match_iou: 0.5
+    sam_mask_threshold: 0.5
+    sam_score_threshold: 0.5
+    sam_chunk_size: 32
+  masked_classification:
+    # The full Alpha-CLIP conditioning matrix; drop rows to make it cheaper.
+    methods: [full_image, box_map, mask_map, box_crop, mask_crop, mask_gap, mask_value_pool]
+    mask_threshold: 0.25
+    prompt_template: "a photo of a {}."    # the Alpha-CLIP/CLIP zero-shot wording
+    batch_size: 32
+    dump_per_class: false
+    dump_predictions: false

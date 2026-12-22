@@ -1,0 +1,64 @@
+# @package _global_
+# GT-mask open-vocab segmentation retrieval (Protocol B, seg_gtmask_retrieval)
+# for the SigLIP2-L MaskInversion LADDER — the two ovseg columns that were the
+# last blank cells of the five base_SigLIP2-L::MaskInversion* rows.
+#
+# The SigLIP2-L twin of conf/eval/ovseg_gt_maskinv.yaml (which is the CLIP-L,
+# single-`mask_inversion` column). Kept a SEPARATE file — not folded into that
+# one — so the two backbones' out_subdirs never collide and each can be launched
+# on its own. Protocol B only gained a readout axis in
+# evaluation/dense/ovseg/retrieval.py (the change that also let
+# eval/ovseg_gt_{crop,alphaclip}.yaml exist); this is the first config to drive
+# its full MaskInversion ladder. The per-class union masks Protocol B already
+# builds are the MaskInversion target masks — each becomes a region object via
+# _class_regions, so the LeGrad optimisation sees the identical geometry the
+# pooling rows do.
+#
+# FIVE readouts, no region_pool / crop: the ladder plus its key-side rung.
+# region_pool is already in the table (the SigLIP2-L ovseg_gt run) and crop
+# too (eval/ovseg_gt_crop.yaml); the unified report keeps the FIRST value on a
+# duplicated cell and warns, so re-measuring either would buy a warning at the
+# price of a second full pass.
+#
+# LIMIT -1: the published ovseg cells are the full 5,000-image split per entry
+# (42,480 + 14,631 regions). A subset MaskInversion row would sit in the same
+# column as a full-split pooling row and silently mean something else — see
+# eval/ovseg_gt_crop.yaml's LIMIT note.
+#
+# COST: the heaviest ovseg shard by far — five gradient-optimised rungs per
+# union-mask region over 57,111 regions (~5.5h on a GB10). The two entries
+# CANNOT be split with benchmarks_filter: that filter keys on the `dataset:`
+# field (dense_bench._apply_benchmarks_filter), which is `semseg` for BOTH, so
+# `+benchmarks_filter=[cocostuff]` matches nothing. Run both entries in one job.
+#
+# Run (both entries in one process — a name-split sharded launch has no way
+# to separate these two):
+#   python scripts/eval/dense_bench.py --config-name eval/ovseg_gt_maskinv_s2l \
+#       models.device=cuda
+defaults:
+  - ovseg_bench
+  - _shared/encoders_siglip2_l
+  - _shared/maskinv_s2l_protocol
+  - _self_
+
+out_subdir: ovseg_gt_maskinv_s2l${protocol.anchor_tag}
+limit: -1                 # full 5,000-image split per entry — see LIMIT above
+share_trunk: false        # one backbone; nothing to share, and MI reads no shared tokens
+
+benchmarks:
+  - dataset: semseg
+    name: cocostuff
+    split: val
+    tasks:
+      seg_gtmask_retrieval: &gtmask
+        mask_threshold: 0.25
+        readouts: &mi_readouts
+          - mask_inversion
+          - mask_inversion_cropinit
+          - mask_inversion_denoised
+          - mask_inversion_adapted
+          - key_bias_pool
+        readout_options: &mi_opts
+          mask_inversion: ${protocol.mask_inversion}
+          key_bias_pool: ${protocol.key_bias_pool}
+  - {dataset: semseg, name: coco_object, split: val, tasks: {seg_gtmask_retrieval: *gtmask}}

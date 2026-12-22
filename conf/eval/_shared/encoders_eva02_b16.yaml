@@ -1,0 +1,9 @@
+# @package _global_
+# One encoder column: frozen EVA02-CLIP-B/16 @224.
+#
+# The label MUST be exactly the paper table's existing row name, or the cells
+# land on a NEW row instead of joining `base_EVA02-B-16`.
+encoders:
+  base:
+    - {backbone: eva02_b16, label: "base_EVA02-B-16"}
+  finetuned: []

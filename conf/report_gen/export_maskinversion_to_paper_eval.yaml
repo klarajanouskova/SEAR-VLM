@@ -1,0 +1,23 @@
+# @package _global_
+# Export the MaskInversion region results into the paper_eval unified-table tree
+# (scripts/report_gen/export_maskinversion_to_paper_eval.py).
+#
+# The source is the MERGED results file — one shard per dataset is written by the
+# suite driver and recombined by scripts/eval/merge_maskinversion_region.py,
+# which is what refuses to mix two protocols into one table. Re-run that merge
+# and then this export whenever another dataset lands (visual_genome_box is the
+# last one).
+#
+# Sources are read IN ORDER and the first one providing a dataset wins, so an
+# extra file listed below can only ADD datasets, never displace an exported one.
+src_json:
+  - ${path.report}/${sear_user:}/maskinversion_region/maskinversion_region.json
+# NOT listed on purpose: superseded_336_coco.json, an earlier COCO run at
+# image_size=336 (56.96 -> 53.71 top-1). It is a different protocol; the export
+# would refuse it anyway (hyperparameter mismatch), and it must never be
+# tabulated beside the 448 columns.
+
+# MaskInversion is a new READOUT of a checkpoint the report already has
+# (base_CLIP-L-336), so it goes into the main region grid as a new row — not a
+# separate column family.
+results_root: paper_eval_region

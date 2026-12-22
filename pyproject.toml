@@ -1,0 +1,6 @@
+[tool.pytest.ini_options]
+markers = [
+    "integration: requires a local benchmark dataset",
+    "weights: downloads pretrained weights from the Hugging Face Hub (deselect offline with -m 'not weights')",
+]
+testpaths = ["tests"]

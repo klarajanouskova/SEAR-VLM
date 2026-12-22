@@ -1,0 +1,42 @@
+# @package _global_
+# AAAI STAGE-2 (qwen finish, HN) for the LoRA-ALL large arm.
+#
+# = aaai_s2_large_hn's data/schedule (CC3M-qwen 1M ∪ DataComp-qwen 1M, 3 epochs,
+# hard negatives, resume_mode=weights) but with aaai_s1_large_loraall's trainable
+# set: LoRA r16/α32 on ALL 24 vision blocks + full MAP head. The adapter block
+# below must stay BYTE-IDENTICAL to aaai_s1_large_loraall.yaml's — the stage-1
+# checkpoint stores PEFT-wrapped module names (192 lora_* tensors), and the
+# weights warm-start is a STRICT load: any drift in r/alpha/targets/depth changes
+# the module tree and the load fails (loudly, by design).
+#
+# Select the stage-1 checkpoint with the resume_from Hydra override.
+# The reference stage-2 run used an H200.
+defaults:
+  - aaai_s2
+  - _self_
+
+models:
+  default_backbone: siglip2_large_384
+
+region:
+  hard_negatives: true
+
+adapter:
+  name: lora
+  kwargs:
+    r: 16
+    alpha: 32
+    dropout: 0.05
+    bias: none
+    num_last_layers: 24            # ALL vision blocks — must match stage-1 exactly
+    map_head: full
+    gradient_checkpointing: false  # inert for SigLIP in transformers 5.0.0 (see aaai_s1_large_loraall)
+
+optim:
+  head_lr: 5e-4
+  lora_lr: 1e-4
+
+data:
+  # H200 memory-probe ceiling for this trainable set (129GB @256; 384 OOM).
+  batch_size: 256
+  eval_batch_size: 256

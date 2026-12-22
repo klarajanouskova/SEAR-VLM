@@ -1,0 +1,43 @@
+# @package _global_
+# One consolidated report over the region-benchmark suite — referring
+# expressions, LVIS region recognition, FG-OVD fine-grained ranking and ovseg
+# GT-mask retrieval (scripts/report_gen/region_bench_report.py).
+#
+# Runs are DISCOVERED, not listed: every directory under `source_root` matching
+# `include` (minus `exclude`) that holds a dense_bench `metrics.json` becomes a
+# section of the page. Directories that match but are still empty (a run in
+# flight) are skipped with a log line, so re-running after a new shard lands is
+# enough to pick up new runs — no code or config change. Widen `include` to fold in another benchmark family.
+#
+# Run (from project root):
+#   python scripts/report_gen/region_bench_report.py
+#   python scripts/report_gen/region_bench_report.py \
+#       'report.include=[lvis_*]' report.out_subdir=region_bench_lvis
+#
+# cfg.path is loaded at runtime from the path profile (see README).
+
+defaults:
+  - _self_
+
+report:
+  out_subdir: region_bench           # -> <report root>/<user>/region_bench/index.html
+  filename: index.html               # index.html => pinned as a hub in the report index
+
+  # Where the per-run report directories live. Relative paths resolve under the
+  # per-user report dir (cfg.path.report); null means that dir itself.
+  source_root: null
+
+  # Directory-name globs. Task keys inside metrics.json decide which section a
+  # result lands in, so these only have to be wide enough to find the runs.
+  include:
+    - refexp_*
+    - lvis_*
+    - fg_ovd_*
+    - ovseg_*
+
+  # Smoke/debug runs live in the same tree under the same prefixes and would
+  # otherwise contribute 10-image "results" next to the real ones.
+  exclude:
+    - '*smoke*'
+    - '*_cpu*'
+    - '*contamination*'

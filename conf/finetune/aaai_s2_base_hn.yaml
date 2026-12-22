@@ -1,0 +1,10 @@
+# @package _global_
+# AAAI stage-2, SigLIP2-base, WITH style-matched hard negatives.
+# See aaai_s2.yaml for the full recipe.
+defaults:
+  - aaai_s2
+  - _self_
+models:
+  default_backbone: siglip2_base_384
+region:
+  hard_negatives: true

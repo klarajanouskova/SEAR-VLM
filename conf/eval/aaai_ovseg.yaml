@@ -1,0 +1,27 @@
+# @package _global_
+# GT-mask open-vocabulary segmentation retrieval (Protocol B,
+# `seg_gtmask_retrieval`: rank the class vocabulary against each GT-mask region)
+# on COCO-Stuff-171 val + COCO-Object-81 val, for ONE AAAI checkpoint.
+#
+# Both entries share the `semseg` dataset key, so ONE shard runs both. Protocol C
+# (patchtext_seg) and Protocol A (ovseg_regions, needs SAM2 proposals) are out of
+# scope, exactly as in the SigLIP2-L ovseg_gt run — everything except the
+# encoder column and this task filter is inherited from eval/ovseg_bench.
+#
+# Run:
+#   python scripts/eval/dense_bench.py --config-name eval/aaai_ovseg \
+#       eval/aaai_ckpt@aaai_ckpt=aaai_s1_large models.device=cuda limit=-1 \
+#       out_subdir=aaai_ovseg_s1_large
+defaults:
+  - ovseg_bench
+  - aaai_ckpt: aaai_s1_qwen_large_hn  # override: eval/aaai_ckpt@aaai_ckpt=<run>
+  - _shared/ovseg_gt_readouts_default
+  - _self_
+
+out_subdir: aaai_ovseg             # see the note in eval/aaai_fg_ovd.yaml
+# FULL split (5,000 images per entry), matching the limit the paper table's ovseg
+# columns were run at (the parent eval/ovseg_bench defaults to a 10-image smoke
+# run). At ONE column this is the cheapest benchmark in the suite (~0.08 s/image).
+limit: -1
+share_trunk: false
+

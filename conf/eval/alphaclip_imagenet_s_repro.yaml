@@ -1,0 +1,43 @@
+# @package _global_
+# Reproduce Alpha-CLIP's own ImageNet-S zero-shot protocol (paper Table 2,
+# "Zero-shot classification on ImageNet-S") so our numbers are comparable
+# line-for-line with the published ones:
+#
+#   published (Table 2, ViT-L/14): Original CLIP 73.48 / 91.60  Alpha-CLIP 77.41 / 94.45
+#
+# Their official script (AlphaCLIP eval/imagenet_s_zs_test/imagenet_s_zs_test.py):
+#   * model    their released script loads ViT-L/14@336px, BUT the paper's Table 2
+#              is @224. The model zoo settles it: GRIT-20M gives
+#                L/14      77.41 (+3.93)  94.45   <- the Table-2 row (73.48+3.93)
+#                L/14@336  79.61 (+5.32)  95.31   <- appears NOWHERE in the paper
+#              We run the @336 checkpoint, so the correct reference for THIS
+#              config is 79.61 / 95.31 (and 74.29 = 79.61-5.32 for vanilla CLIP),
+#              NOT the paper's 77.41 / 73.48. To match Table 2 itself, use the
+#              @224 pair instead (alphaclip_l14 + a clip_large entry).
+#   * template a SINGLE 'a photo of a {}.'  (not the 80-prompt ensemble)
+#   * metric   acc1 += correct/total per class, then /num_class
+#              -> MACRO top-1 (mean of per-class accuracies), not micro.
+#   * split    the full 12,419-image validation set.
+#
+# Read `region_top1_macro` / `region_top5_macro` from this run (the micro
+# `region_top1` is also reported, and is what our other tables use).
+#
+#   python scripts/eval/alphaclip_region.py --config-name eval/alphaclip_imagenet_s_repro
+defaults:
+  - alphaclip_region
+  - _self_
+
+# Their two Table-2 rows we can match exactly: "Alpha-CLIP" (mask in the alpha
+# channel) and "Original CLIP" (plain CLIP, whole image, no mask).
+methods:
+  - {name: alpha,           kind: alpha,      model: alphaclip}
+  - {name: clip_full_image, kind: full_image, model: clip}
+
+prompt_template: "a photo of a {c}."
+
+datasets:
+  - name: imagenet_s
+    limit: -1                # -1 = the full 12,419-image validation split
+    bench: {dataset: imagenet_s, split: validation, classnames: openai}
+
+out_name: alphaclip_imagenet_s_repro.json

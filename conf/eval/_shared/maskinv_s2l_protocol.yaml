@@ -1,0 +1,43 @@
+# @package _global_
+# MaskInversion and key-bias pooling hyperparameters for the SigLIP2-L/16@384
+# readout ladder. Selected by every `*_maskinv_s2l*` config and by
+# eval/maskinversion_region_s2l, whose benchmark entries reference this node, so
+# all SigLIP2-L MaskInversion cells share one protocol. Every knob is required:
+# the parser refuses to invent one, because each moves the printed number.
+protocol:
+  mask_inversion:
+    iterations: 10
+    lr: 0.1
+    alpha: 0.0               # anchor regulariser; paper uses 0 for object-only tasks
+    layer_index: -1          # last layer only — the MaskInversion default
+    # 384, NOT the 448 the CLIP-L column uses: the one hyperparameter not shared
+    # with that column. 448 is where MaskInversion's released example
+    # preprocesses CLIP-L/14@336 to, and it was measured to be worth +3.25
+    # points there (COCO 53.71 -> 56.96) because it buys a finer 32x32
+    # explainability grid off a 336-native checkpoint. SigLIP2-L is patch16
+    # @384-native: 384 already gives a 24x24 grid with no positional-embedding
+    # resampling, so native resolution is the like-for-like choice.
+    image_size: 384
+    mask_size: 384
+    robust_norm_quantile: null   # null = official min-max map normalisation
+    # The clip the *_denoised / *_adapted rows normalise by. Separate from
+    # robust_norm_quantile because the two are different rows of one table: the
+    # vanilla row keeps the official min-max while the denoised row clips.
+    denoise_quantile: 0.99
+    max_regions: 16
+    # CLIP-only (the SigLIP LeGrad engine raises rather than silently falling
+    # back), so it is off here. A pure cost knob — mathematically exact.
+    fast_decomposition: false
+  # key_bias_pool's own knobs. Far more iterations than MaskInversion because
+  # the step is far cheaper: only the MAP-head softmax re-runs, with no backbone
+  # graph and no double backward. `bias_l2: 0.0` selects pure mask matching;
+  # b=0 reproduces pooler_output exactly, so this row degrades toward the base
+  # column rather than to noise.
+  key_bias_pool:
+    iterations: 100
+    lr: 0.1
+    bias_l2: 0.0
+  # Output-name suffix: empty at the paper anchor weight (0.0), `_a<alpha>`
+  # otherwise, so a run with another anchor weight cannot overwrite these
+  # results.
+  anchor_tag: ${sear_anchor_tag:${protocol.mask_inversion.alpha},0.0}

@@ -1,0 +1,32 @@
+# @package _global_
+# Referring expressions (RefCOCO/+/g REC + RefCOCO/RefCOCO+/PhraseCut mask
+# classification) for ONE AAAI checkpoint.
+#
+# Protocol inherited VERBATIM from eval/refexp_bench — all nine benchmark
+# entries, {gt, mattnet} candidates, {region_pool, gap, crop} readouts — so
+# these rows are comparable with the paper table's refexp columns. A run can be
+# split by dataset with `+benchmarks_filter=[refcoco+]`.
+#
+# One config serves every checkpoint family: `gap` needs a per-patch projection
+# into the text space that not every backbone provides, and with
+# `unsupported_readouts: skip` a readout the loaded column cannot serve is
+# dropped for that run with one log line. To score only the conditioned readout
+# (e.g. a WiSE-FT sweep over a CLIP, DINOv3.txt or EVA02-CLIP checkpoint, where
+# crop roughly doubles the cost), add `readouts_filter=[region_pool]`.
+#
+# Run (one checkpoint, one dataset per invocation):
+#   python scripts/eval/dense_bench.py --config-name eval/aaai_refexp \
+#       eval/aaai_ckpt@aaai_ckpt=aaai_s1_large models.device=cuda limit=-1 \
+#       out_subdir=aaai_refexp_s1_large_refcocop '+benchmarks_filter=[refcoco+]'
+defaults:
+  - refexp_bench
+  - aaai_ckpt: aaai_s1_qwen_large_hn  # override: eval/aaai_ckpt@aaai_ckpt=<run>
+  - _self_
+
+out_subdir: aaai_refexp            # see the note in eval/aaai_fg_ovd.yaml
+# refexp_bench.yaml ships `limit: 10` as its CPU smoke default. Stated here AND
+# worth passing on the CLI: an earlier sweep that relied on the default
+# silently scored 10 images per entry and exited 0.
+limit: -1
+share_trunk: false
+unsupported_readouts: skip

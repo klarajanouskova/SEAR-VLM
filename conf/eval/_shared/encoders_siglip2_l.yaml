@@ -1,0 +1,10 @@
+# @package _global_
+# One encoder column: frozen SigLIP2-L/16@384.
+#
+# The label is the paper table's model key for this backbone, so cells land on
+# the existing `base_SigLIP2-L` row and line up with its region_pool / crop
+# controls. Do not relabel.
+encoders:
+  base:
+    - {backbone: siglip2_large_384, label: "base_SigLIP2-L"}
+  finetuned: []

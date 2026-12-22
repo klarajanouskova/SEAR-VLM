@@ -1,0 +1,14 @@
+defaults:
+  - base
+
+# Recap-DataComp + OWLv2-grounded re_caption_diverse concepts (~3.03M), read
+# through the RecapDataComp loader from the extracted tree and its frozen index.
+dataset: 'RecapDataComp'
+dataset_folder: 'recap-datacomp-1b-wds-extracted'
+split: 'train'
+prompt_name: 'object_parts'
+api_annotations_root: ${path.data}/grounded_concepts/datacomp/annots
+api_annotations_key_index: ${path.data}/grounded_concepts/datacomp/datacomp_concepts_20260715.frozen.txt
+api_annotations_required: true
+api_annotations_only_annotated: true
+api_annotations_schema: 'objects_parts_structured'

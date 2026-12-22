@@ -1,0 +1,13 @@
+# @package _global_
+# Protocol B only (seg_gtmask_retrieval, GT-mask class retrieval) of
+# eval/ovseg_bench, with each encoder's default readout, on both semseg entries.
+# patchtext_seg (Protocol C) and ovseg_regions (Protocol A, needs SAM proposals)
+# are not run. Used by eval/aaai_ovseg and eval/ovseg_gt_clipl.
+benchmarks:
+  - dataset: semseg
+    name: cocostuff
+    split: val                  # 5000 images (derived COCO-Stuff-171 maps)
+    tasks:
+      seg_gtmask_retrieval: &gtmask {mask_threshold: 0.25}
+  # 5000 images (derived COCO-Object-81 maps)
+  - {dataset: semseg, name: coco_object, split: val, tasks: {seg_gtmask_retrieval: *gtmask}}

@@ -1,0 +1,35 @@
+# @package _global_
+# SEAR-EVA-CLIP-LoRA: single-stage STRAP recipe, EVA02-CLIP-B/16-224, LoRA on ALL 12 vision blocks
+# + full head, WITH hard negatives — i.e. aaai_s1_qwen_eva02_hn with the tower
+# unfrozen. Uses the CLIP LoRA-all recipe's num_last_layers/skip_last_layers
+# split: EVA02-CLIP has the SAME "last block = the pooling head" situation as
+# CLIP (CLS-token pooling via full self-attention in every block, see
+# models/eva_clip.py::EvaClip.pooling_head), so block 11 (of 12) is excluded
+# from the LoRA set and fully trained instead via map_head=full.
+defaults:
+  - aaai_s1_qwen_eva02_hn
+  - _self_
+
+# Pinned independently of the parent's `epochs` (the paper's 8-epoch budget).
+epochs: 8
+
+adapter:
+  name: lora
+  kwargs:
+    r: 16
+    alpha: 32
+    dropout: 0.05
+    bias: none
+    num_last_layers: 11            # blocks 0..10 (every block except the pooling-head block)
+    skip_last_layers: 1            # leave block 11 (the pooling head) out of the LoRA set
+    map_head: full                 # EVA02's pooling head (last block + final norm + projection) trained as plain weights
+    gradient_checkpointing: false
+
+optim:
+  head_lr: 5e-4
+  lora_lr: 1e-4
+
+data:
+  # EVA02-B is small; lower the batch size if it does not fit your GPU.
+  batch_size: 512
+  eval_batch_size: 512

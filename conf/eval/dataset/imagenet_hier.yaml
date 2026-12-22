@@ -1,0 +1,13 @@
+# @package datasets.imagenet_hier
+defaults:
+  - /data@data: imagenet_hier
+  - _self_
+# Hierarchical ImageNet: the standard ImageNet val re-labelled to coarse
+# WordNet named-split levels (plus `fine` = the 1000-class ImageNet as a
+# cross-check). Coarse levels drop a few orphan leaves — masked per level.
+# Loader/levels come from conf/data/imagenet_hier.yaml.
+split: test
+prompt_template: "This is a photo of {c}."
+tasks:
+  hierarchy:
+    classname_lemma: first    # first WordNet lemma per class name | full string

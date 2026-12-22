@@ -1,0 +1,160 @@
+# @package _global_
+# Mask-native Alpha-CLIP GT-region recognition (scripts/eval/alphaclip_region.py).
+#
+#   python scripts/eval/alphaclip_region.py
+#   python scripts/eval/alphaclip_region.py 'datasets_filter=[coco,saco_wiki_common]'
+#
+# Alpha-CLIP receives each region through its ALPHA CHANNEL (soft mask where one
+# exists, box rectangle otherwise) and re-encodes the ViT — the path the shared
+# patch-pooling region runner cannot express. Rows pair a conditioning KIND with
+# a MODEL, so "does Alpha-CLIP's mask beat vanilla CLIP's crop?" is controlled:
+#   alpha       region as a soft alpha mask  (Alpha-CLIP only)
+#   crop        tight-box crop of the region (any backbone)
+#   full_image  whole image                  (region-agnostic floor)
+#
+# Geometry note: the eval transform squashes to a square, so image and alpha map
+# stay pixel-aligned (a resize+center-crop would need the mask cropped identically).
+defaults:
+  - _self_
+
+# Backbones to load. `alpha: true` marks an Alpha-CLIP-style visual tower (the
+# only kind that can serve the `alpha` rows).
+models_eval:
+  alphaclip: {backbone: alphaclip_l14_336, alpha: true}
+  clip:      {backbone: clip_large_336,    alpha: false}
+
+# Reported rows. clip_* are the same conditioning on UN-FINETUNED CLIP-L.
+methods:
+  - {name: alpha,           kind: alpha,      model: alphaclip}
+  # `crop` on Alpha-CLIP weights (a within-model control) is DROPPED: clip_crop
+  # is the baseline that answers the headline question, and this row costs a full
+  # per-region pass at Alpha-CLIP's slow ~33 fwd/s (its vendored attention is
+  # manual bmm, not fused SDPA) — ~35% of the whole run for little information.
+  - {name: full_image,      kind: full_image, model: alphaclip}
+  - {name: clip_crop,       kind: crop,       model: clip}
+  - {name: clip_full_image, kind: full_image, model: clip}
+
+prompt_template: "This is a photo of {c}."
+resize_mode: squash          # keeps image/alpha aligned (see note above)
+batch_size: 128              # region ViT forwards per batch (fills across images)
+seed: 0
+mixed_precision: bf16        # bf16 | no
+# Set false on GPUs where the patch-embedding convolution has no cuDNN kernel
+# (see conf/eval/run.yaml). false = torch's native conv, free for a ViT.
+# path_config.setup() reads this key (absent/true is a no-op everywhere).
+cudnn_enabled: true
+# Names this config's outputs. Prediction stores live under
+# predictions/<run_tag>/<dataset>/<row>, so a second config evaluating the same
+# dataset (e.g. the B/16 run) cannot overwrite this one's records.
+run_tag: null                # null = derived from out_name
+datasets_filter: null        # null = every entry below
+out_subdir: alphaclip_region # report dir: <report root>/<user>/<out_subdir>
+
+# Protocol constants the `datasets` entries below (and the configs that restate
+# or extend that list) reference, so a command-line override reaches every entry.
+protocol:
+  # SACo-Gold: up to 20 verified-absent hard-negative phrases per image join the
+  # candidate set (the paper protocol).
+  max_negatives: 20
+
+# Per-entry `limit` = IMAGES (regions/image differ wildly: the robustness benches
+# and ImageNet-S have 1, COCO ~7, VG ~15), so region budgets stay comparable.
+#
+# `region_source` (optional): absent => GT geometry. Present => the region comes
+# from evaluation.dense.region_source.resolve_region. For ImageNet-A/ObjectNet we
+# use SAM3 GT-text-prompted masks (sam3_gtlabel_mask: SAM3 prompted with ONLY
+# the instance's GT class name). The thresholds below MUST match the prediction
+# store's contract (store variant sam3_t0.3_m0.5) or every lookup misses the
+# store and SAM3 runs live for hours; match_iou=0.0 because a predicted sub-region has
+# tiny IoU against a whole-image "GT box". See conf/eval/dataset/imagenet_a.yaml.
+datasets:
+  - name: coco
+    limit: -1                # full val2017 (5,000 imgs / ~36.8k regions)
+    bench: {dataset: coco, split: val, year: 2017}
+  - name: imagenet_s
+    limit: -1                # -1 = the FULL 12,419-image validation split
+    bench: {dataset: imagenet_s, split: validation, classnames: openai}
+  # VG carries no GT masks, so the paper_eval `vg` column conditions on
+  # sam3_gtbox_mask (SAM3 box-prompted into a mask from each GT box). Match that
+  # contract exactly — thresholds per conf/eval/dataset/visual_genome.yaml, store
+  # variant sam3box_t0.5_m0.5 — so our row is the SAME eval as that column.
+  - name: visual_genome
+    limit: -1                # full frozen TEST shard (5,000 imgs / 74.7k objects)
+    bench:
+      dataset: visual_genome
+      shard: ${path.data}/vg_val/vg_val_VG_100K_5000.json
+      images_root: ${path.data}/visual_genome/images
+    region_source:
+      region_source: sam3_gtbox_mask
+      match_iou: 0.5
+      sam_mask_threshold: 0.5
+      sam_score_threshold: 0.5
+      sam_chunk_size: 32
+  # ...and the same shard conditioned on the RAW GT BOX (a rectangle in the alpha
+  # channel). Kept as a SEPARATE entry, not a variant of the one above: a
+  # different region source means different regions, so it is a different column.
+  - name: visual_genome_box
+    limit: -1
+    bench:
+      dataset: visual_genome
+      shard: ${path.data}/vg_val/vg_val_VG_100K_5000.json
+      images_root: ${path.data}/visual_genome/images
+
+  # SACo-Gold: GT masks + verified-absent hard negatives (per-image candidates).
+  # metaclip_a is the repo's DEV domain (used for checkpoint selection, so a
+  # biased estimate for finetuned models — unbiased for Alpha-CLIP, which never
+  # saw it); wiki_common_a is the designated unbiased headline test domain.
+  - name: saco_metaclip
+    limit: -1                # the whole metaclip_a domain (606 images)
+    bench: {dataset: saco_gold, split: metaclip_a, max_negatives: "${protocol.max_negatives}"}
+  - name: saco_wiki_common
+    limit: -1                # the whole wiki_common_a domain
+    bench: {dataset: saco_gold, split: wiki_common_a, max_negatives: "${protocol.max_negatives}"}
+  # crowded_a: the many-object domain — the hardest test of whether a region
+  # prior actually isolates its object (whole-image context is most misleading
+  # here, so the full_image floor should drop furthest).
+  - name: saco_crowded
+    limit: -1                # the whole crowded_a domain (~62 regions/img)
+    bench: {dataset: saco_gold, split: crowded_a, max_negatives: "${protocol.max_negatives}"}
+  # Whole-image robustness benches: ONE GT instance spanning the frame, so the
+  # SAM3 GT-text-prompted mask IS the region. NOTE this makes the localizer an
+  # ORACLE (it is told the answer to find the region) — not comparable to the
+  # GT-mask rows above.
+  - name: imagenet_a
+    limit: -1                # full 7,500 (store covers the whole split)
+    bench: {dataset: imagenet_a, split: test_a}
+    region_source:
+      region_source: sam3_gtlabel_mask
+      match_iou: 0.0
+      sam_mask_threshold: 0.5
+      sam_score_threshold: 0.3
+      sam_chunk_size: 32
+  - name: objectnet
+    limit: -1                # full 18,574 (store covers the whole split)
+    bench: {dataset: objectnet, split: test_object_net}
+    region_source:
+      region_source: sam3_gtlabel_mask
+      match_iou: 0.0
+      sam_mask_threshold: 0.5
+      sam_score_threshold: 0.3
+      sam_chunk_size: 32
+
+# Read SAM3 predictions from a prediction store under
+# ${path.predictions}/localization/ instead of re-running SAM3. The store is
+# optional: without one, run with use_prediction_store=false load_localizers=true
+# to run the localizer online.
+use_prediction_store: true
+# Store-only by default: do NOT load SAM3. A store lookup needs nothing from the
+# localizer but its model_id (part of each record's validation dict), so skipping
+# the load saves the weights + GPU memory and turns a store MISS into a loud
+# failure instead of a silent multi-hour SAM3 run. Set true to allow the live
+# fallback.
+load_localizers: false
+encoders:
+  sam3:
+    model_id: facebook/sam3   # store-record validation (and the live fallback)
+    hf_token: null
+
+models:                      # models.load_model plumbing (device / HF cache)
+  device: cuda
+  cache_dir: null

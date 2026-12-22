@@ -1,0 +1,67 @@
+# @package _global_
+# Full COCO joint thing/stuff open-vocabulary segmentation evaluation.
+defaults:
+  - /data: coco_semantic
+  - _self_
+
+models:
+  device: cuda
+  cache_dir: null
+
+# Default evaluation is the untouched SigLIP2-B/16 @384 baseline. Add
+# finetuned entries explicitly for checkpoint comparisons; loading is strict.
+encoders:
+  base:
+    - {backbone: siglip2_base_384, label: base}
+  finetuned: []
+
+# High-recall SAM2.1 setting used by the original 18-image experiment
+# (96.0% mean coverage, 127.1 retained proposals/image). These generation
+# parameters form the persistent proposal-cache key.
+sam:
+  model_id: facebook/sam2.1-hiera-large
+  points_per_side: 32
+  points_per_batch: 128
+  pred_iou_thresh: 0.6
+  stability_score_thresh: 0.6
+  stability_score_offset: 1.0
+  mask_threshold: 0.0
+  box_nms_thresh: 0.9
+  fuse_mask: false
+  fuse_mask_threshold: 0.8
+  multimask_output: true
+
+# Post-filtering does not affect the raw SAM cache. The default 300 cap is the
+# original operating point; a lower cap can be evaluated without rerunning SAM.
+proposal_filter:
+  min_mask_region_area: 25
+  max_proposals: 300
+
+# Patch-coverage threshold for the region bag (NOT sam.mask_threshold, which is
+# the SAM mask-logit cutoff and part of the proposal-cache key). A patch joins
+# the bag when the proposal covers more than 25% of it, matching the
+# lvis_region_recognition readout; a proposal too thin to clear it anywhere
+# keeps its single best-covered patch. Post-filter only — the SAM cache is
+# untouched, so 0.0 (any overlap) can be re-evaluated without rerunning SAM.
+mask_threshold: 0.25
+quality_weight: 0.25
+# Single prompt per class — no template ensemble. Each class name is embedded
+# once, so the text side is one fixed sentence and class scores are directly
+# comparable to a plain zero-shot readout. (Ensembling is still supported: add
+# more entries here and the encoder averages the normalized embeddings.)
+prompt_templates:
+  - "This is a photo of a {}."
+
+proposal_cache_dir: ${path.out}/ovseg_sam_cache
+ground_truth_cache_dir: ${path.out}/ovseg_joint/ground_truth
+output_dir: ${path.out}/ovseg_joint/results
+run_name: base_siglip2_b384
+
+limit: -1
+seed: 0
+progress_every: 50
+
+# Used by precompute_ovseg_sam.py. Override these per job to shard the precompute.
+shard:
+  index: 0
+  count: 1

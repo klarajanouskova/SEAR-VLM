@@ -1,0 +1,55 @@
+# @package _global_
+# LVIS v1 macro region recognition (1203-way, rare/common/frequent bands) for
+# the paper's MODEL-NATIVE region readout column: Alpha-CLIP-L/14@336, which
+# receives the region through its ALPHA CHANNEL before the ViT runs. Everything
+# except the encoder columns and the `baselines` list is inherited verbatim from
+# eval/lvis_regioncls, so the protocol is the shipped one.
+#
+# Two columns, because `alpha` and its control live on DIFFERENT MODELS —
+# Alpha-CLIP is a separately trained backbone, not a readout of CLIP, and its
+# adapter implements no patch-bag region path at all, so it can only ever
+# contribute the `alpha` row. See conf/eval/fg_ovd_alphaclip.yaml's header for
+# the full argument and for how check_encoder_readout_support resolves the
+# per-column skips.
+#
+#   AlphaCLIP-L-336 :: alpha        the method under test
+#   AlphaCLIP-L-336 :: crop         within-model control (same weights, region
+#                                   delivered as a pixel crop instead)
+#   base_CLIP-L-336 :: region_pool  the cross-model control, implicit (see below)
+#   base_CLIP-L-336 :: crop         the crop control on ordinary CLIP
+#
+# LVIS declares its readout axis as `baselines:`, NOT `readouts:`, and
+# `region_pool` is the task's built-in headline row — deliberately not
+# declarable there (config.READOUT_AXIS's `implicit` set; see the runner's
+# `_BASELINES`). So `region_pool` is absent from the list below and appears in
+# the table anyway, on every column whose adapter can serve it. That also means
+# the Alpha-CLIP column silently has no region_pool row rather than raising,
+# which is the right behaviour for an implicit row.
+#
+# The `crop` baseline is box-defined, so the LVIS runner runs it ONCE (in the
+# box variant) rather than once per source — the two `sources` below only
+# multiply the mask-capable readouts.
+#
+# Run (full protocol, one benchmark entry per shard):
+#   python scripts/eval/dense_bench.py --config-name eval/lvis_alphaclip \
+#       models.device=cuda limit=5000
+defaults:
+  - lvis_regioncls
+  - _shared/lvis_readouts_alpha
+  - _shared/encoders_alphaclip_l_clip_l
+  - _self_
+
+out_subdir: lvis_alphaclip
+
+# 5,000 images — the SAME value as the SigLIP2-L LVIS run and
+# eval/lvis_clipl.yaml, so this column's macro means are taken over an identical
+# class set to the base/finetuned columns already in the paper table. The
+# justification: at 5,000 every rare instance (1200/1200) and
+# every category present in val survives, so only the frequent band is
+# subsampled. Do not raise or lower it without changing it there too.
+limit: 5000
+
+# OFF, and stated rather than inherited. The two columns are different MODELS
+# (Alpha-CLIP's vendored OpenAI tower vs HF CLIP-L-336), so the gate in
+# evaluation/dense/trunk_sharing.py could never find them trunk-equivalent.
+share_trunk: false

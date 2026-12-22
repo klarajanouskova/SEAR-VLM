@@ -1,0 +1,68 @@
+# @package _global_
+# ImageNet-S919 zero-shot classification with mask prior (Alpha-CLIP Table-3
+# replica structure on a frozen backbone). One masked_classification task,
+# seven conditioning/readout rows — see evaluation/dense/imagenet_s/runner.py.
+#
+# Metric: MACRO top-1 (mean of per-class accuracies, Alpha-CLIP convention).
+# The full per-class dump lands next to metrics.json (imagenet_s_per_class.json).
+#
+# Run (CPU smoke, 10 stratified images):
+#   python scripts/eval/dense_bench.py --config-name eval/imagenet_s
+# Full validation split (12,419 images — GPU):
+#   python scripts/eval/dense_bench.py --config-name eval/imagenet_s \
+#       models.device=cuda limit=-1
+defaults:
+  - dense_bench
+  - _self_
+
+limit: 10                       # images (-1 = all 12,419); subset is class-stratified
+out_subdir: imagenet_s_bench    # report dir: <report root>/<user>/<out_subdir>
+
+# --------------------------------------------------------------------------- #
+# Encoder columns. The frozen-backbone rows are the head-to-head vs Alpha-CLIP
+# (their backbone is OpenAI CLIP ViT-B/16 / L/14 — context, not controlled).
+# @224 matches the global IN-1k zero-shot setting for the
+# no-prior reconciliation; @384 is the resolution most finetunes use.
+# Finetuned columns can be appended exactly as in conf/eval/dense_bench.yaml.
+# --------------------------------------------------------------------------- #
+encoders:
+  base:
+    - {backbone: siglip2_base,     label: "base SigLIP2 @224"}
+    - {backbone: siglip2_base_384, label: "base SigLIP2 @384"}
+  finetuned: []
+
+# --------------------------------------------------------------------------- #
+# The task matrix. Every option is explicit (fail-fast).
+#   classnames: text vocabulary for the 919 classes (datasets/prompts/imagenet/)
+#     openai     = CLIP's prompt-engineered names ("crane bird") — the
+#                  vocabulary Alpha-CLIP's published numbers use (the head-to-head)
+#     categories = the repo's concise names; use this to reconcile the no-prior
+#                  row against global IN-1k zero-shot
+#   methods: conditioning/readout rows —
+#     full_image      no prior (MAP over all patches) + delta vs global path
+#     box_map         GT tight box  → MAP head over box patch bag
+#     mask_map        GT mask       → MAP head over mask patch bag
+#     box_crop        crop+resize of the tight box through vanilla global encode
+#     mask_crop       background blacked out + crop (input-side mask baseline)
+#     mask_gap        mean (GAP) over mask patch tokens
+#     mask_value_pool TextRegion-style value pooling over mask patches
+#   mask_threshold: min patch coverage for the mask→patch bag (box fallback below)
+#   prompt_template: frozen to the repo-wide zero-shot convention
+#     ("This is a photo of {c}.")
+#   batch_size: images per ViT forward
+#   dump_per_class: write imagenet_s_per_class.json (WordNet-depth split fodder)
+#   dump_predictions: write imagenet_s_predictions.json — per-image argmax per
+#     encoder×method (sample-order-aligned); for failure analysis
+# --------------------------------------------------------------------------- #
+benchmarks:
+  - dataset: imagenet_s
+    split: validation
+    classnames: openai
+    tasks:
+      masked_classification:
+        methods: [full_image, box_map, mask_map, box_crop, mask_crop, mask_gap, mask_value_pool]
+        mask_threshold: 0.25
+        prompt_template: "This is a photo of {c}."
+        batch_size: 16
+        dump_per_class: true
+        dump_predictions: true

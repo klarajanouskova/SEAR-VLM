@@ -1,0 +1,46 @@
+# @package _global_
+# FG-OVD fine-grained caption ranking · CROP for the B/16 family: the
+# `fg_ovd:*:box` cells of the `base_EVA02-B-16 · crop` and `base_CLIP-B-16 · crop`
+# rows. Structurally conf/eval/fg_ovd_crop.yaml with different
+# encoders; see that file's header for why the crop readout had to be added to
+# evaluation/dense/fg_ovd/runner.py in the first place.
+#
+# WHY BOTH ROWS AND NOT JUST EVA02. `fg_ovd:macro:box` on a crop readout exists
+# in the paper table only at L scale (base_SigLIP2-L, base_CLIP-L-336), and those
+# are not comparable to a B/16 @224 row (~4x the visual compute and a 24x24 grid
+# against this family's 14x14). An EVA02 number with no size-matched neighbour
+# would be unreadable, so the ordinary-CLIP floor at the same scale runs in the
+# same pass over the same 18,545 objects.
+#
+# `sources: [box]` and `readouts: [crop]` ONLY, both for the reasons given in
+# eval/fg_ovd_crop.yaml:
+#   * crop is BOX-defined (the crop comes from the instance box whether or not a
+#     mask exists), so evaluation/dense/fg_ovd/runner.py scores it once under
+#     `box` (`crop_source`). Naming `mask` would decode masks for a variant that
+#     is then dropped, which is also why no crop row carries a `fg_ovd:*:mask`
+#     cell: that column is not declarable for this readout.
+#   * models/eva02clip.py implements no patch-bag region path, so region_pool is
+#     not run. With no token readouts the runner skips the trunk forward and the
+#     patch-bag conversion entirely; this config only runs the crop re-encode.
+#
+# Run:
+#   python scripts/eval/dense_bench.py --config-name eval/fg_ovd_eva02 \
+#       models.device=cuda limit=-1
+defaults:
+  - fg_ovd
+  - _shared/fg_ovd_readouts_crop
+  - _self_
+
+out_subdir: fg_ovd_eva02
+limit: -1              # all images per track — matches every other fg_ovd cell
+
+share_trunk: false     # different backbones; and no trunk tokens are read anyway
+
+encoders:
+  base:
+    # Labels MUST match the table's existing frozen rows exactly or the numbers
+    # land on NEW rows instead of joining `base_EVA02-B-16 · crop` /
+    # `base_CLIP-B-16 · crop`.
+    - {backbone: eva02_b16,    label: "base_EVA02-B-16"}
+    - {backbone: clip_base_16, label: "base_CLIP-B-16"}
+  finetuned: []

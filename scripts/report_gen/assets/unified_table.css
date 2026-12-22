@@ -1,0 +1,207 @@
+/* Styles for the unified paper_eval results table (paper_eval_unified_report.py).
+   Prose is centred at a readable width per the repo's HTML report guidelines; the
+   table itself is deliberately full-bleed with its own horizontal scroller,
+   because a 30-dataset x 6-metric grid cannot be read at 960px. */
+
+:root {
+  color-scheme: light;
+  --surface:      #ffffff;
+  --surface-2:    #f8f9fa;
+  --surface-3:    #f1f3f5;
+  --border:       #dee2e6;
+  --border-2:     #ced4da;
+  --ink:          #212529;
+  --ink-2:        #495057;
+  --ink-3:        #868e96;
+  --accent:       #2a78d6;
+  --accent-soft:  #e7f0fd;
+  --warn-bg:      #fff8e1;
+  --warn-br:      #f3d96b;
+  --warn-ink:     #5d4900;
+  /* sequential blue 100 -> 700 (validated reference ramp) */
+  --seq-0: #cde2fb; --seq-1: #b7d3f6; --seq-2: #9ec5f4; --seq-3: #86b6ef;
+  --seq-4: #6da7ec; --seq-5: #5598e7; --seq-6: #3987e5; --seq-7: #2a78d6;
+  --seq-8: #256abf; --seq-9: #1c5cab; --seq-10: #184f95; --seq-11: #104281;
+  /* diverging blue <-> red, neutral grey midpoint */
+  --div-neg-3: #104281; --div-neg-2: #256abf; --div-neg-1: #86b6ef;
+  --div-mid:   #f0efec;
+  --div-pos-1: #f3b0af; --div-pos-2: #e34948; --div-pos-3: #8f1f1e;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --surface: #16171a; --surface-2: #1b1d21; --surface-3: #24262b;
+    --border: #33363d; --border-2: #454951;
+    --ink: #f1f3f5; --ink-2: #c3c6cb; --ink-3: #8b9097;
+    --accent: #3987e5; --accent-soft: #17293f;
+    --warn-bg: #2e2708; --warn-br: #6b5b17; --warn-ink: #f2dd97;
+    --div-mid: #383835;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--surface-2); color: var(--ink);
+  margin: 0; padding: 2rem 1.25rem 4rem; line-height: 1.55;
+}
+.wrap { max-width: 960px; margin: 0 auto; }
+h1 { font-size: 1.55rem; margin: 0 0 .3rem; }
+h2 { font-size: 1.1rem; margin: 2.2rem 0 .6rem; padding-bottom: .3rem;
+     border-bottom: 1px solid var(--border); }
+p, li { max-width: 52rem; }
+p.sub { color: var(--ink-2); margin-top: 0; }
+code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85em; }
+code { background: color-mix(in srgb, var(--ink) 8%, transparent); padding: 0 4px; border-radius: 4px; }
+a { color: var(--accent); }
+
+.callout { background: var(--warn-bg); border: 1px solid var(--warn-br); color: var(--warn-ink);
+           border-radius: 6px; padding: .7rem 1rem; margin: 1rem auto; max-width: 52rem; font-size: .9rem; }
+.callout p { margin: .4rem 0; max-width: none; }
+.callout.plain { background: var(--surface); border-color: var(--border); color: var(--ink-2); }
+
+/* ----- notes (contenteditable, autosaved) ----- */
+.edit { outline: none; }
+.edit:focus { background: var(--accent-soft); border-radius: 3px; }
+.note-box { max-width: 52rem; margin: .9rem auto; background: var(--surface); border: 1px solid var(--border);
+            border-left: 3px solid var(--accent); border-radius: 6px; padding: .55rem .8rem; font-size: .88rem; }
+.note-box .note-label { font-size: .68rem; text-transform: uppercase; letter-spacing: .07em;
+                        color: var(--ink-3); font-weight: 700; display: block; margin-bottom: .2rem; }
+.note-box .edit { min-height: 1.3em; display: block; color: var(--ink-2); }
+.note-box .edit:empty::before { content: attr(data-ph); color: var(--ink-3); font-style: italic; }
+
+/* ----- control panel ----- */
+.panel { max-width: none; margin: 1rem; background: var(--surface); border: 1px solid var(--border);
+         border-radius: 8px; padding: .8rem 1rem; }
+.panel .row { display: flex; flex-wrap: wrap; gap: .5rem .9rem; align-items: center; margin: .35rem 0; }
+.panel label.inline { font-size: .82rem; color: var(--ink-2); display: inline-flex; align-items: center; gap: .3rem; }
+.panel select, .panel input[type=text], .panel input[type=number] {
+  font: inherit; font-size: .82rem; padding: .2rem .4rem; border: 1px solid var(--border-2);
+  border-radius: 5px; background: var(--surface); color: var(--ink); }
+.panel input[type=text] { min-width: 13rem; }
+button { font: inherit; font-size: .8rem; padding: .22rem .6rem; border: 1px solid var(--border-2);
+         background: var(--surface); color: var(--ink-2); border-radius: 5px; cursor: pointer; }
+button:hover { background: var(--surface-3); color: var(--ink); }
+button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+button[disabled] { opacity: .45; cursor: not-allowed; }
+button[disabled]:hover { background: var(--surface); color: var(--ink-2); }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: 5px 0 0 5px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 5px 5px 0; }
+/* Named dataset / model views. Wrapping (not a .seg strip) because there are
+   enough of them to need a second line on a laptop width. */
+.views { display: inline-flex; flex-wrap: wrap; gap: .3rem; }
+.views button.view.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.hint { font-size: .75rem; color: var(--ink-3); }
+
+details.picker { margin: .35rem 0; }
+details.picker > summary { cursor: pointer; font-size: .82rem; color: var(--ink-2); font-weight: 600;
+                           list-style: none; padding: .2rem 0; }
+details.picker > summary::before { content: "\25B8 "; color: var(--ink-3); }
+details.picker[open] > summary::before { content: "\25BE "; }
+.picker-body { border: 1px solid var(--border); border-radius: 6px; padding: .5rem .7rem;
+               margin-top: .3rem; background: var(--surface-2); max-height: 17rem; overflow-y: auto; }
+.pgroup { margin-bottom: .55rem; }
+.pgroup h4 { margin: 0 0 .25rem; font-size: .7rem; text-transform: uppercase; letter-spacing: .06em;
+             color: var(--ink-3); display: flex; gap: .5rem; align-items: center; }
+.pgroup h4 button { padding: 0 .35rem; font-size: .68rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .25rem .45rem; }
+/* Second grouping level in the model picker: a line-of-work sub-label (base /
+   AAAI / WiSE-FT) to the left of that line's chip row, inside a backbone group.
+   Only rendered where a backbone carries more than one line. */
+.psub { display: flex; align-items: baseline; gap: .45rem; margin: .1rem 0; }
+.psub .psublab { flex: 0 0 3.2rem; font-size: .62rem; text-transform: uppercase; letter-spacing: .05em;
+                 color: var(--ink-3); text-align: right; padding-top: .1rem; }
+.psub .chips { flex: 1 1 auto; }
+.chip { font-size: .76rem; display: inline-flex; align-items: center; gap: .25rem; padding: .1rem .35rem;
+        border-radius: 4px; cursor: pointer; user-select: none; color: var(--ink-2); }
+.chip:hover { background: var(--surface-3); }
+.chip input { margin: 0; }
+.chip.off { color: var(--ink-3); }
+/* Live coverage badge: how many of the current selection on the other axis
+   carry this item. `.dead` = zero, so ticking it would add no column. */
+.chip .cnt { font-size: .68rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.chip.dead { opacity: .45; text-decoration: line-through; }
+.chip.dead .cnt { text-decoration: none; }
+
+/* ----- the table ----- */
+/* Full-bleed: the grid has ~80 columns, so a width cap only hides data — the
+   prose (p, li, .wrap) stays at reading width, the table takes the viewport. */
+.tablewrap { max-width: none; margin: 0 1rem; overflow-x: auto; border: 1px solid var(--border);
+             border-radius: 8px; background: var(--surface); }
+table.grid { border-collapse: separate; border-spacing: 0; font-size: .78rem;
+             font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.grid th, table.grid td { padding: .25rem .5rem; border-bottom: 1px solid var(--border); }
+table.grid thead th { position: sticky; background: var(--surface-3); z-index: 3;
+                      border-bottom: 1px solid var(--border-2); font-weight: 600; text-align: right; }
+table.grid thead tr:nth-child(1) th { top: 0; }
+table.grid thead tr:nth-child(2) th { top: 1.9rem; }
+table.grid thead th.ds { text-align: center; border-left: 2px solid var(--border-2);
+                         color: var(--ink); font-size: .74rem; }
+table.grid thead th.metric { font-size: .72rem; color: var(--ink-2); font-weight: 500; cursor: pointer; }
+table.grid thead th.metric:hover { background: var(--accent-soft); color: var(--ink); }
+table.grid thead th.metric.first { border-left: 2px solid var(--border-2); }
+table.grid thead th .arrow { color: var(--accent); font-size: .7rem; }
+table.grid th.meta, table.grid td.meta { text-align: left; white-space: nowrap; }
+table.grid th.meta { cursor: pointer; }
+table.grid th.meta:hover { background: var(--accent-soft); }
+/* frozen model + readout columns. The readout cell's `left` offset is set by
+   positionSticky() in JS — it equals the model column's rendered width. */
+table.grid th.sticky-l, table.grid td.sticky-l,
+table.grid th.sticky-l2, table.grid td.sticky-l2 {
+  position: sticky; left: 0; z-index: 2; background: var(--surface); }
+table.grid th.sticky-l2, table.grid td.sticky-l2 {
+  border-right: 2px solid var(--border-2); }
+table.grid thead th.sticky-l, table.grid thead th.sticky-l2 {
+  z-index: 4; background: var(--surface-3); }
+table.grid tbody tr.base td.sticky-l { font-weight: 700; }
+table.grid tbody tr.famstart td { border-top: 2px solid var(--border-2); }
+/* The heatmap fill arrives as --heat rather than an inline background, so these
+   hover rules can still win — an inline style could not be overridden. */
+td.num { text-align: right; background: var(--heat, transparent); }
+table.grid tbody tr:hover td { background: var(--accent-soft); }
+table.grid tbody tr:hover td.num { background: var(--accent-soft); color: var(--ink); }
+table.grid tbody tr:hover td.sticky-l,
+table.grid tbody tr:hover td.sticky-l2 { background: var(--accent-soft); }
+td.num.first, td.na.first { border-left: 2px solid var(--border-2); }
+td.num.best { font-weight: 700; outline: 1px solid var(--accent); outline-offset: -2px; }
+td.na { color: var(--ink-3); text-align: right; }
+td.meta.small { font-size: .73rem; color: var(--ink-2); }
+.mtag { display: inline-block; font-size: .66rem; padding: 0 .3rem; border-radius: 3px;
+        background: var(--surface-3); color: var(--ink-2); border: 1px solid var(--border); }
+/* Per-row controls (move up, move down, hide). Faint until the row is hovered
+   (or a button is tab-focused) so a column of glyphs does not compete with the
+   model names, but they still take their width in every row — appearing on
+   hover alone would reflow the frozen model column and move the readout column
+   with it. */
+.rowops { display: inline-block; margin-right: .35rem; white-space: nowrap; }
+button.rowop { font-size: .8rem; line-height: 1; padding: 0 .18rem;
+               border: 0; background: none; color: var(--ink-3); opacity: .3;
+               border-radius: 3px; vertical-align: baseline; }
+button.rowmove { font-size: .68rem; }
+table.grid tbody tr:hover button.rowop { opacity: 1; }
+button.rowop:hover, button.rowop:focus-visible {
+  opacity: 1; background: var(--surface-3); color: var(--ink); }
+/* An end-of-table arrow has nothing to swap with. Kept in place (not hidden) so
+   the first and last rows do not shift sideways relative to every other row. */
+button.rowop[disabled], table.grid tbody tr:hover button.rowop[disabled] {
+  opacity: .1; cursor: default; }
+button.rowop[disabled]:hover { background: none; color: var(--ink-3); }
+/* "show N hidden rows" lives inside the status line, where a framed button would
+   read as a control of the table rather than a note about it. */
+button.linkish { border: 0; background: none; padding: 0 .2rem; font-size: inherit;
+                 color: var(--accent); text-decoration: underline; }
+button.linkish:hover { background: none; color: var(--accent); }
+.alpha { color: var(--ink-3); }
+.heat-ink-light { color: #0b1a2b; }
+.heat-ink-dark  { color: #ffffff; }
+
+.status { max-width: none; margin: .5rem 1rem 0; font-size: .78rem; color: var(--ink-3);
+          display: flex; gap: 1rem; flex-wrap: wrap; }
+footer { max-width: 52rem; margin: 3rem auto 0; font-size: .8rem; color: var(--ink-3);
+         border-top: 1px solid var(--border); padding-top: .8rem; }
+.legend { display: flex; gap: .8rem; align-items: center; font-size: .75rem; color: var(--ink-3); flex-wrap: wrap; }
+.ramp { display: inline-flex; height: .7rem; width: 7rem; border-radius: 3px; overflow: hidden;
+        border: 1px solid var(--border); }
+.ramp i { flex: 1; }

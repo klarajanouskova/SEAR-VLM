@@ -1,0 +1,24 @@
+# @package _global_
+# Alpha-CLIP-B/16 at 224px.
+# FG-OVD with the 1.5x masked-crop-and-alpha readout. A readout ablation: the authors publish no FG-OVD number.
+# Compare these rows only with other B/16 rows, not with the L/336 ones.
+#   python scripts/eval/dense_bench.py --config-name eval/fg_ovd_alphaclip_b16_native
+defaults:
+  - fg_ovd_alphaclip_b16
+  - _shared/encoders_alphaclip_b16
+  - _self_
+out_subdir: fg_ovd_alphaclip_b16_native
+limit: -1
+share_trunk: false
+benchmarks:
+  - dataset: fg_ovd
+    tracks: ${protocol.tracks}
+    min_negatives: ${protocol.min_negatives}
+    tasks:
+      fg_ovd_ranking:
+        sources: [box, mask]
+        mask_threshold: 0.25
+        template: ${protocol.template}
+        readouts: [masked_crop_alpha]
+        readout_options:
+          alpha_batch_size: 16

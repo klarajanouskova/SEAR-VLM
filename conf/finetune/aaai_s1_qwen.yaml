@@ -1,0 +1,35 @@
+# @package _global_
+# Single-stage STRAP recipe: the parent of the paper's SEAR models (the
+# aaai_s1_qwen_* recipes; docs/training.md maps them to paper names). It is the
+# stage-2 recipe and data (CC3M-qwen 1.00M ∪ DataComp-qwen 1.00M) trained from
+# the PRETRAINED backbone, i.e. "phase 2 run as phase 1". Compared with aaai_s2_*
+# it also answers "did the grounded-concept stage-1 pretrain buy anything?":
+# same qwen data, same everything, only the warm start and the epoch budget
+# differ.
+#
+# Inherits aaai_s2 (NOT aaai_s1) on purpose: the two qwen train_datasets nodes
+# stay single-sourced, so any change to the stage-2 data lands here too. That
+# identity is exactly what keeps the comparison honest — see
+# tests/test_aaai_configs.py::test_s1_qwen_control_matches_s2_except_epochs_and_resume,
+# which pins these configs to differ from their aaai_s2 twin in NOTHING but the
+# fields set below.
+#
+# It starts fresh: no warm-start from a stage-1 checkpoint.
+defaults:
+  - aaai_s2
+  - _self_
+
+# Epoch budget: match STAGE-1's 8, not stage-2's 3. A cold start
+# at 3 epochs on 2M keys would be under-trained, which would flatter the
+# curriculum for compute reasons rather than pretraining ones. 3,902 steps/epoch
+# x 8 = 31,216 steps (1,998,000 training images after the 2,000-image validation
+# holdout, batch 512). Best-val selection (monitor val/dev/mean, 8 evals/epoch)
+# picks the reported checkpoint, so a generous budget only widens the search.
+epochs: 8
+
+# Undo aaai_s2's warm start — this arm trains from the pretrained backbone.
+# resume_mode=full + resume_from=null is base.yaml's fresh-run setting; leaving
+# aaai_s2's resume_mode=weights would trip the trainer's "weights requires
+# resume_from" guard at launch.
+resume_from: null
+resume_mode: full

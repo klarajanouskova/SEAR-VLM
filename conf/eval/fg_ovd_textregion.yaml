@@ -1,0 +1,60 @@
+# @package _global_
+# FG-OVD fine-grained caption ranking for the TextRegion rows (Xiao et al.,
+# TMLR 2025, arXiv:2505.23769; reimplemented in textregion/engine.py).
+#
+# Two rows per encoder, on the SAME frozen backbones as the paper table's
+# base columns — TextRegion is a READOUT, not a model of its own:
+#
+#   base_*::textregion        the faithful recipe — multi-resolution tiling at
+#                             scale (2016, 672) + the global-patch filter at
+#                             the official τ = 0.07
+#   base_*::textregion_plain  the SAME readout with both tricks stripped: ONE
+#                             forward at the backbone's native input
+#                             resolution, protocol-matched to the learnt
+#                             readout columns (region_pool etc.)
+#
+# `region_pool` is deliberately absent: those cells are already in the table
+# from the SigLIP2-L FG-OVD run / eval/fg_ovd_clipl.yaml, and the unified
+# report keeps the FIRST value on a duplicated row × column × metric and warns
+# (see the argument in conf/eval/fg_ovd_crop.yaml).
+#
+# Run:
+#   python scripts/eval/dense_bench.py --config-name eval/fg_ovd_textregion \
+#       models.device=cuda limit=-1
+defaults:
+  - fg_ovd
+  - _shared/encoders_siglip2_l_clip_l
+  - _self_
+
+out_subdir: fg_ovd_textregion
+
+# All images per track, matching the shards whose rows these join.
+limit: -1
+
+# OFF, and stated rather than inherited: the two columns are different
+# backbones, and this shard reads no cached trunk tokens anyway (TextRegion
+# re-encodes the image itself — tiled for the faithful row).
+share_trunk: false
+
+benchmarks:
+  # Entry-for-entry the same matrix as eval/fg_ovd.yaml — only `readouts` and
+  # `readout_options` differ. Restated in full because Hydra replaces a list
+  # wholesale.
+  - dataset: fg_ovd
+    tracks: ${protocol.tracks}
+    min_negatives: ${protocol.min_negatives}
+    tasks:
+      fg_ovd_ranking:
+        sources: [box, mask]
+        mask_threshold: 0.25
+        template: ${protocol.template}
+        readouts: [textregion, textregion_plain]
+        readout_options:
+          # THE PUBLISHED PROTOCOL — both knobs are the official defaults
+          # (TextRegionSegmenter.py: --scale [2016, 672],
+          # --global_patch_threshold 0.07) and both move the faithful row's
+          # number, so the parser refuses to invent them. `textregion_plain`
+          # reads neither (it has no tricks and no knobs).
+          textregion:
+            scale: [2016, 672]
+            global_patch_threshold: 0.07

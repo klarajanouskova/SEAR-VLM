@@ -1,0 +1,77 @@
+# @package _global_
+# Stage-1 (grounded-concept) variant — siglip2_large_384 with LoRA on ALL vision blocks.
+#
+# Identical to aaai_s1_large in every respect the shared aaai_s1 recipe controls
+# (data: DataComp re_caption_diverse ∪ CC3M longSV_full_np; text.source=random_form;
+# region definition; 8 epochs; monitor val/dev/mean at 8 evals/epoch; seed 0) —
+# the ONLY deliberate differences are what is TRAINABLE and the consequences of
+# that choice:
+#
+#   aaai_s1_large          adapter=pool_head : vision+text towers FROZEN, only the
+#                          MAP (attention-pooling) head trains. No backbone deltas.
+#   aaai_s1_large_loraall  adapter=lora      : LoRA (r16/α32) on ALL 24 vision
+#                          blocks + the full MAP head. The tower itself adapts.
+#
+# num_last_layers=24 == every vision block of siglip2-large (verified: its
+# vision_config.num_hidden_layers is 24). It must be SET rather than left null:
+# adapters.apply_lora rejects `map_head != "none"` with `num_last_layers=None`
+# (the legacy whole-tower path does not touch the pooling head), and we need the
+# MAP head trained — it is the region-pooling head this whole project is about.
+#
+# ⚠ BATCH SIZE IS NOT 512 HERE, and that is unavoidable. The pool_head runs are
+# memory-light because a frozen tower stores no activations for backward; LoRA on
+# all 24 blocks must retain them, so the same batch does not fit in an A100-40GB.
+# data.batch_size below is the largest probe-verified value (found by a
+# batch-size probe). Consequence to keep in mind when
+# reading results: the in-batch SigLIP loss draws its negatives from the forward
+# batch, so this run sees FEWER negatives per step than the bs=512 runs — it is
+# not an apples-to-apples ablation of "pool_head
+# vs LoRA" at matched batch. (grad_accum cannot recover the negatives: it
+# accumulates gradients across separate forward batches.)
+defaults:
+  - aaai_s1
+  - _self_
+
+models:
+  default_backbone: siglip2_large_384
+
+adapter:
+  name: lora
+  kwargs:
+    r: 16
+    alpha: 32
+    dropout: 0.05
+    bias: none
+    num_last_layers: 24            # ALL vision blocks
+    map_head: full                 # MAP head trained as plain weights (as in aaai_s1_large)
+    # OFF: gradient checkpointing is a NO-OP for SigLIP in transformers 5.0.0.
+    # modeling_siglip.py declares `supports_gradient_checkpointing = True` and
+    # defines `self.gradient_checkpointing = False`, but SiglipEncoder.forward
+    # never branches on it — it is a plain `for encoder_layer in self.layers`
+    # loop. So gradient_checkpointing_enable() sets a flag the forward ignores,
+    # and memory is unchanged (verified: an H200 memory probe OOM'd at bs 512,
+    # 1024, 1536 and 2048 on a 140GB card with the flag ON). The knob itself
+    # (finetune/adapters.apply_strategy) is kept and tested — it is correct for
+    # backbones that DO implement checkpointing — but enabling it here would
+    # imply a memory guarantee this backbone does not honour.
+    gradient_checkpointing: false
+
+# Two LR buckets (the validated region-pool LoRA recipe). head_lr matches the
+# single lr the pool_head runs use for the MAP head, so the head is treated
+# identically; the LoRA deltas get their own, gentler LR. NOTE: the inherited
+# `optim.lr` from aaai_s1 is ignored once head_lr/lora_lr are set — build_optimizer
+# takes the two-bucket branch (finetune/optim.py) and returns before reading `lr`.
+optim:
+  head_lr: 5e-4
+  lora_lr: 1e-4
+
+data:
+  # H200-ONLY. A memory probe on H200 NVL (140 GB): bs128=66.8GB, bs192=97.9GB,
+  # bs256=129.0GB, bs384=OOM. 256 is the largest that fits, but it sits
+  # at 92% of the card, and regions-per-image varies (up to 6), so a
+  # heavier-than-probed batch could OOM mid-run. Run with
+  # PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to cut fragmentation.
+  # FALLBACK if it OOMs: 192 (97.9GB, 70% — comfortable).
+  # This run does NOT fit an A100-40GB at this batch (there the cap is 64).
+  batch_size: 256
+  eval_batch_size: 256

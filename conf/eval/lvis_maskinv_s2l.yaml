@@ -1,0 +1,68 @@
+# @package _global_
+# LVIS v1 macro region recognition (1203-way, rare/common/frequent bands) for the
+# SigLIP2-L MaskInversion column. Everything except the `baselines` list, the
+# hyperparameters (conf/eval/_shared/maskinv_s2l_protocol.yaml) and the encoder is inherited verbatim from
+# eval/lvis_regioncls, so the protocol is the shipped one.
+#
+# The SigLIP2-L twin of conf/eval/lvis_maskinv.yaml — see that file for the
+# per-knob protocol rationale, and eval/maskinversion_region_s2l.yaml for why a
+# SigLIP2 column is worth running at all (short version: on CLIP-L the method
+# beats a region-pooling path that barely works; SigLIP2-L pools regions well, so
+# this is the test of whether a test-time optimisation still buys anything).
+#
+# ONE column, five rungs of the ladder plus the controls: MaskInversion is a
+# READOUT of an ordinary frozen SigLIP2-L, so the method, its adaptations and its
+# controls share a column, a checkpoint and a forward. `region_pool` is LVIS's
+# implicit headline row and is deliberately NOT declarable in `baselines` — it
+# appears in the table regardless, and it is the control this column exists to be
+# read against.
+#
+# COST: the heaviest shard of the sweep. ~73.6k regions x 2 sources = ~147k
+# optimisations PER RUNG. Measured on SigLIP2-L/GB10: ~47 regions/s for plain
+# MaskInversion, ~26 for key_bias_pool, ~13 for the crop-init rungs (the masked-
+# crop seed is one unbatched backbone forward per region). Budget several hours.
+#
+# Run:
+#   python scripts/eval/dense_bench.py --config-name eval/lvis_maskinv_s2l \
+#       models.device=cuda limit=5000 '+benchmarks_filter=[lvis]'
+defaults:
+  - lvis_regioncls
+  - _shared/encoders_siglip2_l
+  - _shared/maskinv_s2l_protocol
+  - _self_
+
+out_subdir: lvis_maskinv_s2l${protocol.anchor_tag}
+
+# 5,000 images — the SAME value as eval/lvis_maskinv.yaml, eval/lvis_clipl.yaml
+# and the SigLIP2-L LVIS run, so this column's macro means are taken over an
+# identical class set to the CLIP-L MaskInversion and SigLIP2-L base columns
+# already in the paper table. Explicit because eval/lvis_regioncls.yaml defaults
+# to 2,000: inheriting that silently would produce a number that looks
+# comparable and is not.
+limit: 5000
+
+benchmarks:
+  # Entry-for-entry the same matrix as eval/lvis_maskinv.yaml — only the readout
+  # list, the resolution and the encoder differ. Restated in full because Hydra
+  # replaces a list wholesale.
+  - dataset: lvis
+    split: val
+    tasks:
+      lvis_region_recognition:
+        sources: [box, mask]
+        mask_threshold: 0.25
+        keep_parenthetical: false
+        template: ${protocol.template}
+        baselines:
+          - mask_inversion            # the official recipe, ported verbatim
+          - mask_inversion_cropinit   # LET seeded from the masked crop
+          - mask_inversion_denoised   # quantile-clipped map normalisation
+          - mask_inversion_adapted    # both adaptations
+          - key_bias_pool             # the key-side rung (SigLIP2 MAP head only)
+          - crop                      # the pixel-crop control
+        readout_options:
+          mask_inversion: ${protocol.mask_inversion}
+          key_bias_pool: ${protocol.key_bias_pool}
+
+# OFF, and stated rather than inherited: a single column has nothing to share.
+share_trunk: false

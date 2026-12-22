@@ -1,0 +1,74 @@
+# @package _global_
+# Referring-expression benchmark matrix: RefCOCO / RefCOCO+ / RefCOCOg (UMD) /
+# PhraseCut. Protocol A (refexp_rec, zero-shot REC over candidate boxes) +
+# Protocol B (refexp_mask_cls, MaskInversion mask classification).
+# Data prerequisites: see docs/datasets.md and the Data section of docs/evaluation.md.
+#
+# Run (CPU smoke, 10 images/benchmark):
+#   python scripts/eval/dense_bench.py --config-name eval/refexp_bench
+# GPU (full):
+#   python scripts/eval/dense_bench.py --config-name eval/refexp_bench \
+#       models.device=cuda limit=-1
+#
+# Text side: raw expressions, NO prompt template — models/siglip2.py
+# tokenize_text lowercases + pads to the trained max_length (64).
+# Readout rows per encoder (internal baselines, evaluation/dense/refexp/readouts.py):
+#   region_pool = MAP head over the region's patch bag (the conditioned readout)
+#   gap         = mean text-comparable per-patch feature over the bag
+#   crop        = crop+resize through the encoder's global path
+defaults:
+  - dense_bench
+  - _self_
+
+out_subdir: refexp_bench        # report dir: <report root>/<user>/<out_subdir>
+limit: 10                       # images per benchmark (-1 = all); per-benchmark `limit:` overrides
+viz_examples: 4
+# Per-image results for every scored unit (see the knob's doc in dense_bench.yaml
+# and evaluation/dense/predictions_sink.py). ON for this bench: these runs are
+# expensive and their per-unit breakdowns are what the paper analysis needs.
+save_predictions: true
+
+# --------------------------------------------------------------------------- #
+# Task options (fail-fast — every knob explicit):
+#   refexp_rec      candidate_sources: [gt, mattnet] · readouts · iou_thr ·
+#                   min_overlap (box→patch rule: keep patches whose fractional
+#                   area inside the box >= min_overlap; 0.0 = any positive
+#                   overlap; centre-patch fallback for tiny boxes)
+#   refexp_mask_cls readouts · mask_threshold (mask→patch coverage threshold)
+# The `mattnet` candidate source needs the ReCLIP dets on disk
+# (see docs/datasets.md) and fails fast otherwise.
+# --------------------------------------------------------------------------- #
+benchmarks:
+  # ---- Protocol A: 3 datasets × splits × {gt, mattnet} candidates.
+  #      Protocol B rides on the val entries of RefCOCO/RefCOCO+ (the
+  #      MaskInversion table) and on PhraseCut below.
+  - dataset: refcoco
+    split: val
+    tasks:
+      refexp_rec: &rec {candidate_sources: [gt, mattnet], readouts: [region_pool, gap, crop], iou_thr: 0.5, min_overlap: 0.0}
+      refexp_mask_cls: &mask_cls {readouts: [region_pool, gap, crop], mask_threshold: 0.25}
+  - {dataset: refcoco, split: testA, tasks: {refexp_rec: *rec}}
+  - {dataset: refcoco, split: testB, tasks: {refexp_rec: *rec}}
+  - {dataset: refcoco+, split: val, tasks: {refexp_rec: *rec, refexp_mask_cls: *mask_cls}}
+  - {dataset: refcoco+, split: testA, tasks: {refexp_rec: *rec}}
+  - {dataset: refcoco+, split: testB, tasks: {refexp_rec: *rec}}
+  - {dataset: refcocog, split: val, tasks: {refexp_rec: *rec}}
+  - {dataset: refcocog, split: test, tasks: {refexp_rec: *rec}}
+  # ---- Protocol B extra: PhraseCut (VG images; mask classification only).
+  #      `val` is also on disk; pin the reporting split when copying
+  #      MaskInversion numbers (verify their split first).
+  - {dataset: phrasecut, split: test, tasks: {refexp_mask_cls: *mask_cls}}
+
+# Lean, resilient encoder set:
+# the base reference only. A missing checkpoint is skipped with a warning; add
+# a finetuned column exactly as in eval/dense_bench.yaml, e.g.:
+#   finetuned:
+#     - label: "S1 Qwen large (HN)"
+#       config_name: finetune/aaai_s1_qwen_large_hn
+#       ckpt_dir: ${path.ckpt}/finetune/aaai/aaai_s1_qwen_large_hn
+#       ckpt_subdir: last
+#       overrides: []
+encoders:
+  base:
+    - {backbone: siglip2_base_384, label: "base SigLIP2 @384"}
+  finetuned: []

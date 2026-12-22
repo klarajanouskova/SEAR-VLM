@@ -1,0 +1,13 @@
+# @package _global_
+# Alpha-CLIP-B/16 at 224px.
+# GT-mask category naming on COCO-Stuff-171 and COCO-Object-81, full 5,000-image splits.
+# Compare these rows only with other B/16 rows, not with the L/336 ones.
+#   python scripts/eval/dense_bench.py --config-name eval/ovseg_gt_alphaclip_b16
+defaults:
+  - ovseg_bench
+  - _shared/ovseg_gt_readouts_alpha
+  - _shared/encoders_alphaclip_b16
+  - _self_
+out_subdir: ovseg_gt_alphaclip_b16
+limit: -1
+share_trunk: false

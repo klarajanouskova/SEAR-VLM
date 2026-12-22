@@ -1,0 +1,37 @@
+# @package _global_
+# MaskCLIP value pooling on frozen CLIP-L/336 — the FG-OVD shard.
+#
+# The `fg_ovd:macro:box` cell of the `base_CLIP-L-336::MaskCLIP value pooling`
+# row. Blank until `value_pool` joined `fg_ovd_ranking`'s declarable set
+# (evaluation/dense/config.py::READOUT_AXIS) and its dispatch
+# (evaluation/dense/fg_ovd/runner.py) — the run itself is cheap, since the
+# readout reads the SAME cached patch bags as the region_pool row and costs no
+# extra forward.
+#
+# See eval/refexp_clipl_valuepool.yaml's header for what the readout is and why
+# the base column is the only one run. Protocol (tracks, min_negatives, sources,
+# template) is copied from eval/fg_ovd_maskinv.yaml so this cell is the same eval
+# as every other readout row on this benchmark.
+#
+# Run:
+#   python scripts/eval/dense_bench.py \
+#       --config-name eval/fg_ovd_clipl_valuepool
+defaults:
+  - fg_ovd
+  - _shared/encoders_clip_l
+  - _self_
+
+out_subdir: fg_ovd_clipl_valuepool
+share_trunk: true
+limit: -1
+
+benchmarks:
+  - dataset: fg_ovd
+    tracks: ${protocol.tracks}
+    min_negatives: ${protocol.min_negatives}
+    tasks:
+      fg_ovd_ranking:
+        sources: [box, mask]
+        mask_threshold: 0.25
+        template: ${protocol.template}
+        readouts: [value_pool]

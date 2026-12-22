@@ -1,0 +1,58 @@
+# @package _global_
+# Referring-expression benchmarks (RefCOCO/+/g REC + PhraseCut/RefCOCO mask
+# classification) for the TextRegion rows (arXiv:2505.23769;
+# textregion/engine.py) — the faithful multi-res + filter recipe and the
+# no-tricks native-resolution ablation, on the same frozen backbones as the
+# paper table's base columns. See conf/eval/fg_ovd_textregion.yaml for the
+# two-row rationale; `region_pool` / `crop` cells come from the shards that
+# already measured them.
+#
+# NOTE the global-patch filter's in/out similarity score is computed over the
+# image's CANDIDATE set (a handful of GT/MAttNet boxes), not the paper's dense
+# SAM2 proposal set — with few regions the "outside" term is thin. Same
+# protocol for every column, so rows stay comparable; see textregion/engine.py.
+#
+# Run:
+#   python scripts/eval/dense_bench.py --config-name eval/refexp_textregion \
+#       models.device=cuda limit=-1
+defaults:
+  - refexp_bench
+  - _shared/encoders_siglip2_l_clip_l
+  - _self_
+
+out_subdir: refexp_textregion
+
+limit: -1
+
+share_trunk: false
+
+benchmarks:
+  # The eval/refexp_bench matrix with this config's readouts. Hydra replaces a
+  # list wholesale, so the nine entries are restated; each task block is written
+  # once (&rec, &mask_cls) and aliased into every entry that runs it.
+  - dataset: refcoco
+    split: val
+    tasks:
+      refexp_rec: &rec
+        candidate_sources: [gt, mattnet]
+        readouts: [textregion, textregion_plain]
+        readout_options: &tr_opts
+          # The official defaults (scale 2016/672, filter τ = 0.07) — both move
+          # the faithful row's number; `textregion_plain` has no knobs.
+          textregion:
+            scale: [2016, 672]
+            global_patch_threshold: 0.07
+        iou_thr: 0.5
+        min_overlap: 0.0
+      refexp_mask_cls: &mask_cls
+        readouts: [textregion, textregion_plain]
+        readout_options: *tr_opts
+        mask_threshold: 0.25
+  - {dataset: refcoco, split: testA, tasks: {refexp_rec: *rec}}
+  - {dataset: refcoco, split: testB, tasks: {refexp_rec: *rec}}
+  - {dataset: refcoco+, split: val, tasks: {refexp_rec: *rec, refexp_mask_cls: *mask_cls}}
+  - {dataset: refcoco+, split: testA, tasks: {refexp_rec: *rec}}
+  - {dataset: refcoco+, split: testB, tasks: {refexp_rec: *rec}}
+  - {dataset: refcocog, split: val, tasks: {refexp_rec: *rec}}
+  - {dataset: refcocog, split: test, tasks: {refexp_rec: *rec}}
+  - {dataset: phrasecut, split: test, tasks: {refexp_mask_cls: *mask_cls}}

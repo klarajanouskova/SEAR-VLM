@@ -1,0 +1,478 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "image_summary": {
+      "type": ["string", "null"],
+      "description": "Short visual summary of the image."
+    },
+    "scene_context": {
+      "type": ["string", "null"],
+      "description": "Brief description of the overall scene setting, environment, and background (e.g., 'sunny suburban street', 'dimly lit restaurant interior', 'studio portrait with white backdrop'). Null if the scene is too ambiguous or featureless to characterize."
+    },
+    "objects": {
+      "type": "array",
+      "description": "Visible objects in the image.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Unique identifier starting from 1."
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Number of instances. >1 only for indistinguishable identical groups."
+          },
+          "group_id": {
+            "type": ["integer", "null"],
+            "description": "Shared id linking objects that form a natural group. Null if not grouped."
+          },
+          "salience": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "description": "Prominence: 1.0 = main subject, near 0.0 = minor background."
+          },
+          "brief_description": {
+            "type": "string",
+            "description": "Short phrase to distinguish this object from others, e.g. 'the red chair in the foreground', 'large brown dog on the left'."
+          },
+          "basic_label": {
+            "type": "string",
+            "description": "Basic-level name most people would use first: chair, dog, car, mug."
+          },
+          "rendition": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Present when the object is a depiction or representation (painting, sculpture, plush toy, etc.) rather than the real thing.",
+                "properties": {
+                  "medium": {
+                    "type": "string",
+                    "description": "Physical form of the rendition: painting, sculpture, plush toy, crochet, figurine, drawing, photograph, mural, embroidery, mosaic, relief, etc."
+                  },
+                  "depicts": {
+                    "type": "string",
+                    "description": "What concept or subject it represents: dog, horse, landscape, Abraham Lincoln, etc."
+                  }
+                },
+                "required": ["medium", "depicts"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for real objects. For renditions, basic_label is the physical medium and depicts captures the subject."
+          },
+          "recognition_requires_text": {
+            "type": "boolean",
+            "description": "True when identity is only determinable by reading text on or near the object."
+          },
+          "recognition_requires_context": {
+            "type": "boolean",
+            "description": "True when identity is only determinable from surrounding scene context."
+          },
+          "hierarchy": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Variable-depth naming hierarchy above and below the basic label. Provided for salient objects (salience >= 0.5).",
+                "properties": {
+                  "coarser_levels": {
+                    "type": "array",
+                    "description": "Levels above basic, sorted from nearest parent to broadest. E.g. for 'dog': [{label: 'mammal', confidence: 0.99}, {label: 'animal', confidence: 0.99}].",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "description": "Category name at this level."
+                        },
+                        "confidence": {
+                          "type": "number",
+                          "minimum": 0.0,
+                          "maximum": 1.0,
+                          "description": "Visual certainty for this label."
+                        }
+                      },
+                      "required": ["label", "confidence"]
+                    }
+                  },
+                  "basic_confidence": {
+                    "type": "number",
+                    "minimum": 0.0,
+                    "maximum": 1.0,
+                    "description": "Confidence in the basic_label."
+                  },
+                  "finer_levels": {
+                    "type": "array",
+                    "description": "Levels below basic, sorted from nearest child to most specific. Can range from broad subcategories to extremely fine-grained identifications such as a specific car model, plant cultivar, bird species, or furniture product line. E.g. for 'dog': [{label: 'Golden Retriever', confidence: 0.85}]; for 'car': [{label: 'sedan', confidence: 0.95}, {label: 'Tesla Model 3', confidence: 0.7}]. Empty array if no finer distinction is apparent.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "description": "More specific name at this level."
+                        },
+                        "confidence": {
+                          "type": "number",
+                          "minimum": 0.0,
+                          "maximum": 1.0,
+                          "description": "Visual certainty for this label."
+                        }
+                      },
+                      "required": ["label", "confidence"]
+                    }
+                  },
+                  "confidence_note": {
+                    "type": ["string", "null"],
+                    "description": "Explanation when confidence scores need clarification or basic vs. finer level assignment is ambiguous."
+                  }
+                },
+                "required": ["coarser_levels", "basic_confidence", "finer_levels", "confidence_note"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Full naming hierarchy for salient objects. Null for low-salience objects."
+          },
+          "confusable_with": {
+            "type": "array",
+            "description": "Plausible alternative classes based on visual similarity. Empty for low-salience objects.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "class": {
+                  "type": "string",
+                  "description": "The alternative class label."
+                },
+                "reason": {
+                  "type": "string",
+                  "description": "Why this alternative is plausible."
+                }
+              },
+              "required": ["class", "reason"]
+            }
+          },
+          "context_typicality": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Whether this object appears in a typical context. Provided for salient objects (salience >= 0.5).",
+                "properties": {
+                  "is_typical_context": {
+                    "type": "boolean",
+                    "description": "True if the object is in a normal, expected setting."
+                  },
+                  "context_note": {
+                    "type": ["string", "null"],
+                    "description": "Explanation when context is atypical. Null when typical."
+                  }
+                },
+                "required": ["is_typical_context", "context_note"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for low-salience objects."
+          },
+          "location": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "anchor_point": {
+                "type": "array",
+                "description": "[x, y] in normalized coordinates (0.0–1.0, (0,0) = top-left). Placed on the most visually central part of the object's surface. For concave or irregular shapes, on the largest solid region near its visual mass center. Must lie within the visible portion for objects extending beyond the image boundary.",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "number",
+                  "minimum": 0.0,
+                  "maximum": 1.0
+                }
+              },
+              "bounding_box": {
+                "type": "array",
+                "description": "[x_min, y_min, x_max, y_max] enclosing rectangle in normalized coordinates.",
+                "minItems": 4,
+                "maxItems": 4,
+                "items": {
+                  "type": "number",
+                  "minimum": 0.0,
+                  "maximum": 1.0
+                }
+              }
+            },
+            "required": ["anchor_point", "bounding_box"]
+          },
+          "bounding_description": {
+            "type": ["string", "null"],
+            "description": "Textual location such as 'center-left foreground'."
+          },
+          "visibility": {
+            "type": "string",
+            "enum": ["fully_visible", "mostly_visible", "partially_visible", "small_or_distant", "occluded"],
+            "description": "How visible the object is in the image."
+          },
+          "occluded_by_id": {
+            "type": ["integer", "null"],
+            "description": "Id of the object that occludes this one, if applicable."
+          },
+          "intrinsic_parts": {
+            "type": "array",
+            "description": "Structurally integral, clearly visible components of this object, listed as plain part-name strings. Provided for salient objects (salience >= 0.5). Empty array for low-salience objects or when no parts are distinctly visible. Use snake_case names (e.g. 'left_arm', 'rear_wheel', 'nose_bridge').",
+            "items": {
+              "type": "string",
+              "description": "Part name, e.g. 'head', 'torso', 'left_arm', 'rear_wheel', 'door', 'petal'."
+            }
+          },
+          "associated_items": {
+            "type": "array",
+            "description": "Items worn, carried, mounted, or otherwise added to this object that are not structural parts of it. Provided for salient objects (salience >= 0.5). Empty array for low-salience objects or when no associated items are visible.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "item": {
+                  "type": "string",
+                  "description": "Descriptive name of the item, including visible color or type when relevant, e.g. 'red t-shirt', 'black backpack', 'leather collar', 'roof rack'."
+                },
+                "relation": {
+                  "type": "string",
+                  "enum": ["worn_on", "carried_on", "carried_in_hand", "mounted_on", "attached_to", "tied_to", "held_by"],
+                  "description": "How the item is associated with the object."
+                },
+                "covers": {
+                  "type": "array",
+                  "description": "Intrinsic part names (from this object's intrinsic_parts) that the item sits on, covers, or is in contact with. Empty array when no specific parts apply.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "object_id": {
+                  "type": ["integer", "null"],
+                  "description": "Id of the corresponding top-level annotated object if this item is also listed independently in the objects array; otherwise null."
+                }
+              },
+              "required": ["item", "relation", "covers", "object_id"]
+            }
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Structured visible attributes. For low-salience objects, only colors and pose_or_state are required; other fields may be empty arrays or null.",
+            "properties": {
+              "colors": {
+                "type": "array",
+                "description": "Dominant visible colors.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "materials": {
+                "type": "array",
+                "description": "Visible material cues (wood, metal, glass, fabric, plastic, etc.).",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "pose_or_state": {
+                "type": ["string", "null"],
+                "description": "Pose or state: sitting, standing, open, closed, parked, blooming, etc."
+              },
+              "size_cue": {
+                "type": ["string", "null"],
+                "description": "Relative size when informative, e.g. 'large', 'small relative to nearby chair'."
+              },
+              "expression": {
+                "type": ["string", "null"],
+                "description": "Facial expression if applicable."
+              },
+              "markings": {
+                "type": "array",
+                "description": "Visible patterns, logos, or markings.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "clothing": {
+                "type": "array",
+                "description": "Worn items if applicable.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "condition": {
+                "type": ["string", "null"],
+                "description": "Wear, damage, or age cues."
+              },
+              "other": {
+                "type": "array",
+                "description": "Other directly observable traits not covered above.",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": ["colors", "materials", "pose_or_state", "size_cue", "expression", "markings", "clothing", "condition", "other"]
+          },
+          "text_on_object": {
+            "type": "array",
+            "description": "Readable text on this object.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "location_on_object": {
+                  "type": ["string", "null"],
+                  "description": "Where text appears: shirt front, sign top line, mug side, etc."
+                },
+                "legibility": {
+                  "type": "string",
+                  "enum": ["clear", "partial", "uncertain"]
+                }
+              },
+              "required": ["text", "location_on_object", "legibility"]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "brief_description",
+          "count",
+          "group_id",
+          "salience",
+          "basic_label",
+          "rendition",
+          "recognition_requires_text",
+          "recognition_requires_context",
+          "hierarchy",
+          "confusable_with",
+          "context_typicality",
+          "location",
+          "bounding_description",
+          "visibility",
+          "occluded_by_id",
+          "intrinsic_parts",
+          "associated_items",
+          "attributes",
+          "text_on_object"
+        ]
+      }
+    },
+    "interactions": {
+      "type": "array",
+      "description": "Pairwise or multi-object interactions visible in the image.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "object_ids": {
+            "type": "array",
+            "description": "IDs of the interacting objects. Minimum 2.",
+            "minItems": 2,
+            "items": {
+              "type": "integer"
+            }
+          },
+          "kind": {
+            "type": "string",
+            "description": "Interaction type: holding, riding, sitting_on, contained_in, etc."
+          },
+          "direction": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "from_object_id": {
+                "type": ["integer", "null"],
+                "description": "Agent/source of the interaction. Null when non-directional."
+              },
+              "to_object_id": {
+                "type": ["integer", "null"],
+                "description": "Patient/target of the interaction. Null when non-directional."
+              },
+              "is_directional": {
+                "type": "boolean",
+                "description": "False for symmetric interactions like 'next to'."
+              }
+            },
+            "required": ["from_object_id", "to_object_id", "is_directional"]
+          },
+          "note": {
+            "type": ["string", "null"],
+            "description": "Clarification for ambiguous directionality or multi-object interactions."
+          }
+        },
+        "required": ["object_ids", "kind", "direction", "note"]
+      }
+    },
+    "global_text": {
+      "type": "array",
+      "description": "Readable text not tied to a specific object.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "location": {
+            "type": ["string", "null"],
+            "description": "Approximate location such as 'top-center poster'."
+          },
+          "legibility": {
+            "type": "string",
+            "enum": ["clear", "partial", "uncertain"]
+          }
+        },
+        "required": ["text", "location", "legibility"]
+      }
+    },
+    "uncertain_or_ambiguous_items": {
+      "type": "array",
+      "description": "Objects or interpretations too ambiguous for confident inclusion.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "possible_classes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reason": {
+            "type": ["string", "null"],
+            "description": "Why the item is uncertain: blur, occlusion, low resolution, etc."
+          }
+        },
+        "required": ["description", "possible_classes", "reason"]
+      }
+    }
+  },
+  "required": [
+    "image_summary",
+    "scene_context",
+    "objects",
+    "interactions",
+    "global_text",
+    "uncertain_or_ambiguous_items"
+  ]
+}

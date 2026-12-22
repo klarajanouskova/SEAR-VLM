@@ -1,0 +1,13 @@
+# @package _global_
+# One encoder column: the stage-1 grounded-concept run on SigLIP2-B/16@384
+# (pooling head), at its best/ checkpoint (selected on val/dev/mean). The column
+# is rebuilt from the training recipe named in `config_name`, so the strict
+# model.safetensors load matches key for key.
+encoders:
+  base: []
+  finetuned:
+    - label: aaai_s1_base
+      config_name: finetune/aaai_s1_base
+      ckpt_dir: ${path.ckpt}/finetune/aaai/aaai_s1_base
+      ckpt_subdir: best
+      overrides: []

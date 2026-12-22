@@ -1,0 +1,9 @@
+defaults:
+  - base
+
+dataset: 'VisualGenome'
+dataset_folder: 'visual_genome/images'   # relative to cfg.path.data
+dataset_name: 'visual_genome'
+split: 'all'                              # VG_100K | VG_100K_2 | all
+# api_annotations_root: '${path.data}/mllm-annots/annots/gpt-5.4/visual_genome/objects_parts_structured'
+prompt_name: 'objects_parts_structured'   # must match the annotation subdirectory name

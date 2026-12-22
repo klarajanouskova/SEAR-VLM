@@ -1,0 +1,82 @@
+# @package _global_
+# SEAR-DINOv3-LoRA: single-stage STRAP recipe, DINOv3.txt-L, LoRA on the ENTIRE trunk (including
+# the head's non-pooler block) + full pooler, WITH hard negatives — i.e.
+# aaai_s1_qwen_dino_hn with the tower unfrozen. The trainable
+# set (adapter, LR buckets, batch size) follows the DINO LoRA-all recipe;
+# only the qwen cold start (epochs=8,
+# resume_from=null, resume_mode=full, inherited from aaai_s1_qwen_dino_hn)
+# differs. target_modules spans two disjoint containers
+# (backbone.blocks[0..23] AND head.blocks[0]); map_head=full trains the
+# pooler block as plain weights.
+defaults:
+  - aaai_s1_qwen_dino_hn
+  - _self_
+
+adapter:
+  name: lora
+  kwargs:
+    r: 16
+    alpha: 32
+    dropout: 0.05
+    bias: none
+    map_head: full                 # head.blocks[-1] + ln_final + linear_projection trained as plain weights
+    gradient_checkpointing: false
+    target_modules:
+      - "backbone.blocks.0.attn.qkv"
+      - "backbone.blocks.0.attn.proj"
+      - "backbone.blocks.1.attn.qkv"
+      - "backbone.blocks.1.attn.proj"
+      - "backbone.blocks.2.attn.qkv"
+      - "backbone.blocks.2.attn.proj"
+      - "backbone.blocks.3.attn.qkv"
+      - "backbone.blocks.3.attn.proj"
+      - "backbone.blocks.4.attn.qkv"
+      - "backbone.blocks.4.attn.proj"
+      - "backbone.blocks.5.attn.qkv"
+      - "backbone.blocks.5.attn.proj"
+      - "backbone.blocks.6.attn.qkv"
+      - "backbone.blocks.6.attn.proj"
+      - "backbone.blocks.7.attn.qkv"
+      - "backbone.blocks.7.attn.proj"
+      - "backbone.blocks.8.attn.qkv"
+      - "backbone.blocks.8.attn.proj"
+      - "backbone.blocks.9.attn.qkv"
+      - "backbone.blocks.9.attn.proj"
+      - "backbone.blocks.10.attn.qkv"
+      - "backbone.blocks.10.attn.proj"
+      - "backbone.blocks.11.attn.qkv"
+      - "backbone.blocks.11.attn.proj"
+      - "backbone.blocks.12.attn.qkv"
+      - "backbone.blocks.12.attn.proj"
+      - "backbone.blocks.13.attn.qkv"
+      - "backbone.blocks.13.attn.proj"
+      - "backbone.blocks.14.attn.qkv"
+      - "backbone.blocks.14.attn.proj"
+      - "backbone.blocks.15.attn.qkv"
+      - "backbone.blocks.15.attn.proj"
+      - "backbone.blocks.16.attn.qkv"
+      - "backbone.blocks.16.attn.proj"
+      - "backbone.blocks.17.attn.qkv"
+      - "backbone.blocks.17.attn.proj"
+      - "backbone.blocks.18.attn.qkv"
+      - "backbone.blocks.18.attn.proj"
+      - "backbone.blocks.19.attn.qkv"
+      - "backbone.blocks.19.attn.proj"
+      - "backbone.blocks.20.attn.qkv"
+      - "backbone.blocks.20.attn.proj"
+      - "backbone.blocks.21.attn.qkv"
+      - "backbone.blocks.21.attn.proj"
+      - "backbone.blocks.22.attn.qkv"
+      - "backbone.blocks.22.attn.proj"
+      - "backbone.blocks.23.attn.qkv"
+      - "backbone.blocks.23.attn.proj"
+      - "head.blocks.0.attn.qkv"
+      - "head.blocks.0.attn.proj"
+
+optim:
+  head_lr: 5e-4
+  lora_lr: 1e-4
+
+data:
+  batch_size: 256
+  eval_batch_size: 256

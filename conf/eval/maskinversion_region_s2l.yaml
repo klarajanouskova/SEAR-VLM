@@ -1,0 +1,81 @@
+# @package _global_
+# MaskInversion (arXiv:2407.20034) on SigLIP2-L, run through the SAME region
+# protocol as the paper_eval table — the straightforward port of the method to a
+# backbone it was never published on, PLUS this repo's SigLIP2 adaptations.
+#
+#   python scripts/eval/alphaclip_region.py \
+#       --config-name eval/maskinversion_region_s2l 'datasets_filter=[coco]'
+#
+# WHY THIS CONFIG EXISTS. The shipped MaskInversion column
+# (conf/eval/maskinversion_region.yaml) runs on CLIP-L/14@336, the family the
+# method was published on. There MaskInversion wins enormously — but it wins
+# against a backbone with no usable region pooling at all (CLIP-L region_pool is
+# 0.2339 on COCO against MaskInversion's 0.5696). SigLIP2-L pools regions well
+# out of the box (0.6719 on the same COCO protocol, from the base_SigLIP2-L
+# column already in the table), so the question this config answers is:
+#
+#   does a test-time optimisation still buy anything on a backbone whose
+#   pooling is not broken to begin with?
+#
+# INHERITS conf/eval/maskinversion_region.yaml, which in turn inherits the
+# `datasets:` block from eval/alphaclip_region.yaml ON PURPOSE: those entries
+# encode the exact region-source contracts (SAM3 store variants, match_iou,
+# thresholds) that define the paper_eval columns. Only the backbone, the rows and
+# the resolution below are ours — so this column and the CLIP-L one differ in the
+# backbone and (stated below) the resolution, and in nothing else.
+defaults:
+  - maskinversion_region
+  - _shared/maskinv_s2l_protocol
+  - _self_
+
+# SigLIP2-L/16@384 — the backbone of the `base_SigLIP2-L` columns already in the
+# paper_eval table, so the MAP-pooling control this is read against is a
+# published number rather than a rerun. The models_eval KEY is `s2l` (the
+# inherited config's key is `clip`), which is why the rows below are re-declared.
+models_eval:
+  s2l: {backbone: siglip2_large_384, alpha: false}
+
+# The ladder, weakest machinery to strongest (SigLIP2 adaptations of
+# MaskInversion). Every row is a READOUT of the same frozen SigLIP2-L, so no
+# backbone difference confounds the comparison:
+#
+#   full_image     the region-agnostic floor (MaskInversion's own Table 2 control)
+#   crop           the pixel-crop control
+#   mask_inversion the official recipe, ported verbatim
+#   *_cropinit     LET seeded from the masked-crop embedding instead of the global
+#   *_denoised     quantile-clipped map normalisation (background-sink denoising)
+#   *_adapted      both adaptations together
+#   key_bias_pool  the key-side rung: optimise a per-key logit bias INSIDE the MAP
+#                  attention. Mechanistically the honest fix if SigLIP2's pooling
+#                  is key-determined — which is exactly why query-side
+#                  MaskInversion is predicted to have weak leverage here. Report
+#                  it as the ablation rung below a trained conditioned head, not
+#                  as a rival baseline.
+#
+# The MAP-pooling control (`region_pool`) is deliberately NOT a row: this runner
+# has no such kind (it is the region_recognition pipeline's headline row), and
+# the base_SigLIP2-L column in the paper_eval table already carries it for every
+# dataset here. A whole-image row under a region label would be worse than none.
+methods:
+  - {name: s2l_full_image,   kind: full_image,              model: s2l}
+  - {name: s2l_crop,         kind: crop,                    model: s2l}
+  - {name: mask_inversion,   kind: mask_inversion,          model: s2l}
+  - {name: mi_cropinit,      kind: mask_inversion_cropinit, model: s2l}
+  - {name: mi_denoised,      kind: mask_inversion_denoised, model: s2l}
+  - {name: mi_adapted,       kind: mask_inversion_adapted,  model: s2l}
+  - {name: key_bias_pool,    kind: key_bias_pool,           model: s2l}
+
+# MaskInversion and key-bias pooling hyperparameters: the shared SigLIP2-L
+# protocol node (conf/eval/_shared/maskinv_s2l_protocol.yaml). The runner reads
+# the top-level `mask_inversion` and `key_bias` blocks.
+key_bias: ${protocol.key_bias_pool}
+
+# null = each dataset entry's own `limit` (-1, the full split for every entry
+# used here), so these numbers are taken over the identical region sets as the
+# base / finetuned / CLIP-L-MaskInversion columns already in the table.
+limit_override: null
+
+run_tag: maskinversion_region_s2l${protocol.anchor_tag}
+out_subdir: maskinversion_region_s2l${protocol.anchor_tag}
+out_name: maskinversion_region_s2l${protocol.anchor_tag}.json
+predictions_kind: maskinversion_region_s2l${protocol.anchor_tag}

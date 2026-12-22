@@ -1,0 +1,133 @@
+# In-loop dev validation on the DOWNSTREAM benchmark (val/dev/*).
+#
+# Composed into a finetune config with:
+#   defaults:
+#     - /eval/dense_val@eval.dense_val: default
+# and selected on with the composite metric it emits (as conf/finetune/aaai_s1.yaml
+# does):
+#   monitor: val/dev/mean
+#   monitor_mode: max
+#
+# WHY THIS EXISTS
+# ---------------
+# Validating a region finetune on a held-out slice of its own annotation store
+# measures fit to the ANNOTATOR, not transfer — same LLM, same template, same
+# boxes on both sides of the split. Measured on a SigLIP2 region run, in-domain
+# caption retrieval rose monotonically (i2t@1 4.78 -> 6.30) while every
+# downstream metric peaked at step ~332-664 and then decayed (COCO 80.9 -> 80.3,
+# ReImageNet 74.1 -> 72.4, SACo 47.2 -> 46.0). Selecting on it is worse than
+# stopping early at random. These entries run the REAL benchmark (same runners,
+# same metric code as scripts/eval/dense_bench.py) on held-out images instead.
+#
+# DEV vs TEST — do not blur this
+# -----------------------------
+#   dev  (here)             = SACo-Gold metaclip_a + the frozen VG_100K shard.
+#                             Selected on => its numbers are contaminated and must
+#                             NEVER be quoted as a result.
+#   test (the eval/ configs) = SACo-Gold wiki_common_a (7620 imgs) + the other
+#                             domains. Never selected on. This is what you report.
+#
+# COST: ~600 images, box-pooled, no viz. Seconds per eval against a training
+# epoch. Samples are parsed once per run and cached.
+#
+# Prerequisite: the 500-image VG dev shard (vg_val_VG_100K_500.json).
+
+enabled: true
+
+# ── Composite selection metric ────────────────────────────────────────────────
+# Emitted as `val/dev/mean`; point a run's `monitor` at it. An entry is a metric key
+# or a LIST of keys — a list is averaged first and contributes ONE value to the outer
+# mean. The grouping below splits selection into two CAPABILITY axes, each weighted ½:
+#
+#   basic-level naming         = mean( SACo region_top1, VG region_top1 )
+#   fine-grained understanding = mean( VG attribute grounding, VG region↔phrase caption )
+#
+# The first pair is roughly "does it name the object" — coarse class labels, across
+# both dev datasets. The second is "does it understand the region" — colour/material,
+# and which phrase describes which box. Weighting the two axes equally stops a
+# checkpoint that wins naming by overfitting from also owning the mean: fine-grained
+# understanding pulls back. (Contrast the earlier SACo-vs-VG dataset split, which gave
+# naming ~2/3 of the weight.)
+# Fail-fast: a key the probe does not produce, or an empty group, raises at the
+# first eval rather than silently shrinking the mean.
+# CONSTRAINT: every leaf key must be higher-is-better — `val/dev/mean` is maximised
+# (monitor_mode: max). Do NOT add a lower-is-better metric (neg_outrank_rate, a
+# *_chance diagnostic); it would drag selection the wrong way on that axis. This is
+# a documented constraint, not a validated one (the leaf-key set is open-ended).
+mean_of:
+  # region_recognition embeds the GT geometry it pooled in the metric key (the
+  # `variant` segment: evaluation/dense/region_recognition/runner.py) — SACo dev
+  # pools masks -> val/dev/saco/mask/*, VG pools boxes -> val/dev/vg/box/*. A
+  # mis-referenced key fails fast here (missing-key), never silently shrinks the
+  # mean. attribute_recognition / region_caption carry no variant, so they stay
+  # val/dev/vg/attr_top1 and val/dev/vg/caption_i2t_top1.
+  - - val/dev/saco/mask/region_top1   # basic-level naming (½)
+    - val/dev/vg/box/region_top1
+  - - val/dev/vg/attr_top1            # fine-grained understanding (½)
+    - val/dev/vg/caption_i2t_top1
+
+benchmarks:
+  # SACo-Gold metaclip_a — the DEV domain. Small (606 images) on purpose: this runs
+  # at every eval, and ranking checkpoints needs far less data than reporting a
+  # number. Carries verified-absent hard negatives, so neg_outrank_rate is real
+  # here (VG cannot give you that — see below).
+  #
+  # `source: mask` matches dense_bench exactly. Keeping the dev protocol identical
+  # to the test protocol is the entire point; do not "optimise" it to box.
+  - dataset: saco_gold
+    split: metaclip_a
+    max_negatives: 20
+    limit: -1                 # FULL metaclip_a (606 imgs). With GT masks region
+                              # recognition is just pool-and-score — no SAM/OWL forward
+                              # — so the full set is cheap (~2-3 min/eval on the live
+                              # encoder) and much less noisy than a 300-image subset.
+                              # The subset's ±0.3-pt eval-to-eval wobble was muddying
+                              # best/ selection; the full set makes the monitor stable.
+    tasks:
+      region_recognition:
+        source: mask                        # GT masks -> pool-and-score
+        mask_threshold: 0.25
+        # dense_val ALWAYS scores GT geometry (region_source: gt) — it never runs
+        # a detector. The keys below are required by the fail-fast task schema
+        # (evaluation.dense.config._REGION_SOURCE_OPTION_KEYS) but inert for gt;
+        # they mirror the dense_bench gt defaults so the schemas line up.
+        region_source: gt
+        match_iou: 0.5
+        sam_mask_threshold: 0.5
+        sam_score_threshold: 0.5
+        sam_chunk_size: 32
+
+  # Visual Genome (frozen VG_100K shard) — human annotations, a different
+  # annotator, a different image distribution, and two probes SACo cannot express.
+  #
+  # source MUST be box: VG has no masks (the loader raises on source=mask rather
+  # than silently falling back and mislabelling the numbers).
+  - dataset: visual_genome
+    shard: ${path.data}/vg_val/vg_val_VG_100K_500.json
+    images_root: ${path.data}/visual_genome/images
+    limit: -1                 # full 500-image dev shard (box-pooled, also cheap)
+    tasks:
+      # Object naming, synset-canonicalized: identity is the WordNet synset, so
+      # man/guy/person are ONE class and a synonym cannot be scored as an error.
+      region_recognition:
+        source: box                         # VG has no masks -> box-pooled
+        mask_threshold: 0.25
+        # gt-only (see the SACo entry above); keys required-but-inert for gt.
+        region_source: gt
+        match_iou: 0.5
+        sam_mask_threshold: 0.5
+        sam_score_threshold: 0.5
+        sam_chunk_size: 32
+
+      # Attribute grounding: the noun is held fixed and only the adjective varies
+      # ("a red car" vs "a blue car"), so recognising the object earns nothing.
+      # Nothing else in the benchmark tests this, and it is precisely what region
+      # pooling is supposed to buy over a global embedding.
+      # Compare attr_top1_color against attr_chance_color (1/15) — at chance there
+      # is no attribute signal at all.
+      attribute_recognition: {families: [color, material], template: "a {attr} {noun}"}
+
+      # Within-image region<->phrase retrieval over VG's human region descriptions.
+      # No vocabulary: the hard negatives are the OTHER regions of the same scene.
+      # Compare caption_i2t_top1 against caption_chance (mean 1/n).
+      region_caption: {}

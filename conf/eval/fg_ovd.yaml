@@ -1,0 +1,74 @@
+# @package _global_
+# FG-OVD fine-grained caption ranking (Bianchi et al., CVPR 2024).
+#
+# For every GT object, the region embedding (conditioned MAP head) ranks its
+# POSITIVE caption against its attribute-substituted hard negatives, over the 8
+# FG-OVD tracks (difficulty: hard/medium/easy/trivial; attribute: color/material/
+# pattern/transparency) on PACO-LVIS = COCO 2017 imagery. Primary metrics:
+# median_rank (FG-OVD's ranks.py headline; 1 = perfect), rank@1, and map (mean
+# per-object retrieval AP = mean 1/rank) — per track and macro-averaged over the
+# 8 tracks. NOTE: FG-OVD's leaderboard mAP is a COCO-detection metric that is
+# DEGENERATE under GT boxes (hard negatives are never GT); a comparable mAP needs
+# a detection stage, out of scope for this GT-box task.
+# Data prerequisites: see docs/datasets.md and the Data section of docs/evaluation.md.
+#
+# Data (fetch once; ~46 MB of JSONs, images already on disk as COCO 2017):
+#   python scripts/eval/download_fg_ovd.py
+# Run (CPU smoke, 3 images/track):
+#   python scripts/eval/dense_bench.py --config-name eval/fg_ovd limit=3
+# GPU (full — the paper number; tracks are small, ~200–1000 images each):
+#   python scripts/eval/dense_bench.py --config-name eval/fg_ovd \
+#       models.device=cuda limit=-1
+defaults:
+  - dense_bench
+  - _self_
+
+out_subdir: fg_ovd
+limit: -1              # images per track (-1 = all); tracks are small
+viz_examples: 4
+# Per-image results for every scored unit (see the knob's doc in dense_bench.yaml
+# and evaluation/dense/predictions_sink.py). ON for this bench: these runs are
+# expensive and their per-unit breakdowns are what the paper analysis needs.
+save_predictions: true
+
+# Protocol constants shared by every FG-OVD config. The benchmark entries below
+# (and in the configs that restate the list) reference them, so a command-line
+# override such as `protocol.tracks=[hard,color]` reaches every entry.
+protocol:
+  # All 8 tracks (subset e.g. [hard, color] to run fewer). Order is normalised
+  # to hard/medium/easy/trivial + color/material/pattern/transparency in reports.
+  tracks: [hard, medium, easy, trivial, color, material, pattern, transparency]
+  # Drop objects with fewer than this many hard negatives (must be >= 1 to be
+  # rankable). 1 keeps every object; raise it for a fixed-negative-count protocol.
+  min_negatives: 1
+  # Captions are full descriptive sentences → identity template (no
+  # "a photo of {}." wrapper); lowercase + max_length 64 inside tokenize_text.
+  template: "{}"
+
+benchmarks:
+  - dataset: fg_ovd
+    tracks: ${protocol.tracks}
+    min_negatives: ${protocol.min_negatives}
+    tasks:
+      fg_ovd_ranking:
+        # Conditioning variants: box = the FG-OVD protocol; mask = free
+        # comparison (PACO ships instance masks). Drop `mask` to skip mask decode.
+        sources: [box, mask]
+        # Frozen region→patch conversion: boxes = any-overlap (min_overlap=0),
+        # masks = patch coverage >= mask_threshold, box→centre fallback (>= 1 patch).
+        mask_threshold: 0.25
+        template: ${protocol.template}
+
+# Lean, resilient encoder set:
+# the base reference only. A missing checkpoint is skipped with a warning; add
+# a finetuned column exactly as in eval/dense_bench.yaml, e.g.:
+#   finetuned:
+#     - label: "S1 Qwen large (HN)"
+#       config_name: finetune/aaai_s1_qwen_large_hn
+#       ckpt_dir: ${path.ckpt}/finetune/aaai/aaai_s1_qwen_large_hn
+#       ckpt_subdir: last
+#       overrides: []
+encoders:
+  base:
+    - {backbone: siglip2_base_384, label: "base SigLIP2 @384"}
+  finetuned: []

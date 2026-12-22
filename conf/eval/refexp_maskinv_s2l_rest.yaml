@@ -1,0 +1,62 @@
+# @package _global_
+# The SigLIP2-L MaskInversion ladder (eval/refexp_maskinv_s2l: five
+# MaskInversion rungs + region_pool + crop, same frozen SigLIP2-L/16@384) on the
+# referring-expression columns that config does not run:
+#   refcoco   val   REC (refexp:refcoco_val:gt) + mask classification
+#   refcocog  val   REC (refexp:refcocog_umd_val:gt)   [UMD val; REC only]
+#   phrasecut test  mask classification (refexp_seg:phrasecut_test)
+#
+# PROTOCOL CAVEAT, as in eval/refexp_maskinv_s2l: MaskInversion's paper tunes
+# its anchor regulariser alpha=5 for RefCOCO/RefCOCO+ and uses 0 elsewhere.
+# Every MaskInversion row in this paper runs alpha=0 (constant hyperparameters
+# across benchmarks), so the referring rows are a CONSERVATIVE reading of the
+# method; the alpha sweep is eval/refexp_maskinv with `protocol.mask_inversion.alpha=<a>`.
+#
+# Run one dataset per invocation, each into its own out_subdir so parallel runs
+# never write the same metrics.json:
+#   python scripts/eval/dense_bench.py --config-name eval/refexp_maskinv_s2l_rest \
+#       models.device=cuda limit=-1 '+benchmarks_filter=[refcoco]' \
+#       out_subdir=refexp_maskinv_s2l_refcoco
+# (likewise [refcocog] -> refexp_maskinv_s2l_refcocog, [phrasecut] ->
+# refexp_maskinv_s2l_phrasecut).
+defaults:
+  - refexp_bench
+  - _shared/encoders_siglip2_l
+  - _shared/maskinv_s2l_protocol
+  - _self_
+
+# Default for a single run over all three datasets (see the Run block above).
+out_subdir: refexp_maskinv_s2l_rest${protocol.anchor_tag}
+
+# Explicit -1 so it can never inherit refexp_bench.yaml's limit: 10 CPU-smoke
+# default.
+limit: -1
+
+share_trunk: false
+
+benchmarks:
+  - dataset: refcoco
+    split: val
+    tasks:
+      refexp_rec: &rec
+        candidate_sources: [gt, mattnet]
+        readouts: &mi_readouts
+          - mask_inversion
+          - mask_inversion_cropinit
+          - mask_inversion_denoised
+          - mask_inversion_adapted
+          - key_bias_pool
+          - region_pool
+          - crop
+        readout_options: &mi_opts
+          mask_inversion: ${protocol.mask_inversion}
+          key_bias_pool: ${protocol.key_bias_pool}
+        iou_thr: 0.5
+        min_overlap: 0.0
+      refexp_mask_cls: &mask_cls
+        readouts: *mi_readouts
+        readout_options: *mi_opts
+        mask_threshold: 0.25
+  # umd val — the refexp:refcocog_umd_val:gt column
+  - {dataset: refcocog, split: val, tasks: {refexp_rec: *rec}}
+  - {dataset: phrasecut, split: test, tasks: {refexp_mask_cls: *mask_cls}}

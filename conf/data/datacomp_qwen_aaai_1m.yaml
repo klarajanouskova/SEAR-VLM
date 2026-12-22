@@ -1,0 +1,31 @@
+defaults:
+  - base
+
+# AAAI stage-2 DataComp node — exactly 1,000,000 keys (2026-07-21 snapshot of
+# the live store, re-binned, JSON-validated, seeded subsample).
+#
+# DataComp qwen3.6-35b object_parts annotations, re-keyed onto the recap-datacomp
+# images. The qwen store lives at <src>/<SHARD8>/<MEMBER9>.json; those images are
+# the SAME (verified) images as recap-datacomp-1b-wds-extracted/train/<TAR5>/<MEMBER9>.jpg
+# with TAR5 = MEMBER9 // 10000. scripts/preprocess/rebin_datacomp_qwen.py re-bins
+# every qwen annotation to object_parts/<TAR5>/<MEMBER9> so the annotation key
+# matches the RecapDataComp loader's key ("object_parts/<img.parent>/<stem>").
+#
+# ⚠ dataset: RecapDataComp — the CC3M *loader* over the extracted
+# <shard>/<stem>.jpg tree (datasets/factory.py). NOT the DataComp class: that
+# one reads an img2dataset DataComp subset indexed by absolute tar paths, and its
+# stem→image mapping is incompatible with the recap keying.
+#
+# Images are READ-ONLY from the shared recap-extracted tree. api_annotations_root
+# points at this experiment's own frozen SNAPSHOT of the qwen store (the live
+# store is not append-only); api_annotations_key_index pins the snapshot so the
+# key set is comparable across runs (freeze_annot_index over the re-binned tree).
+dataset: 'RecapDataComp'
+dataset_folder: 'recap-datacomp-1b-wds-extracted'
+split: 'train'
+prompt_name: 'object_parts'
+api_annotations_root: ${path.data}/strap/annots/datacomp
+api_annotations_key_index: ${path.data}/strap/indexes/datacomp_qwen_aaai_1m.frozen.txt
+api_annotations_required: true
+api_annotations_only_annotated: true
+api_annotations_schema: 'objects_parts_structured'

@@ -1,0 +1,84 @@
+# @package _global_
+# MaskInversion (arXiv:2407.20034) GT-region recognition on CLIP-L, run through
+# the SAME region protocol as the paper_eval table.
+#
+#   python scripts/eval/alphaclip_region.py \
+#       --config-name eval/maskinversion_region
+#   python scripts/eval/alphaclip_region.py \
+#       --config-name eval/maskinversion_region 'datasets_filter=[coco]' limit_override=50
+#
+# Anchor-weight sweep (paper 4.2: alpha * (1 - cos(LET, global))): use
+# eval/maskinversion_region_anchor, which runs only the MaskInversion row (the
+# controls below do not read the anchor) and requires the weight on the command
+# line. Outputs are named maskinversion_region_a<alpha>.
+#
+# MaskInversion optimises a localized embedding per region at test time against
+# the region mask on a FROZEN backbone — mask-native, so (like Alpha-CLIP) it
+# cannot be expressed by the shared patch-pooling region runner and reuses that
+# runner's loaders / candidate vocabularies / meter instead.
+#
+# INHERITS conf/eval/alphaclip_region.yaml for the `datasets:` block ON PURPOSE:
+# those entries encode the exact region-source contracts (SAM3 store variants,
+# match_iou, thresholds) that define the paper_eval columns. Duplicating them
+# here would let the two drift and silently stop being the same eval. Only the
+# models / rows / hyperparameters below are ours.
+defaults:
+  - alphaclip_region
+  - _self_
+
+# CLIP-L/14@336. NOTE this is the backbone the paper_eval CLIP-L columns use, NOT
+# the @224 L/14 of MaskInversion's own Table 2 — so these numbers are comparable
+# to OUR table, and are NOT a reproduction of their published L/14 row.
+models_eval:
+  clip: {backbone: clip_large_336, alpha: false}
+
+# The MaskInversion row plus the two controls its own Table 2 reports against
+# (Crop, and the region-agnostic whole-image floor), all on the same CLIP-L.
+methods:
+  - {name: mask_inversion,  kind: mask_inversion, model: clip}
+  - {name: clip_crop,       kind: crop,           model: clip}
+  - {name: clip_full_image, kind: full_image,     model: clip}
+
+# Hyperparameters are REQUIRED for a mask_inversion row (the runner refuses to
+# invent them). Defaults below are the official implementation's. The runner
+# reads the top-level `mask_inversion` block, which is this node.
+protocol:
+  mask_inversion:
+    iterations: 10
+    lr: 0.1                  # official class default (their example script uses 0.5)
+    alpha: 0.0               # anchor regulariser; paper uses 0 for object-only tasks
+    layer_index: -1          # last layer only — the MaskInversion default
+    # 448 -- the resolution MaskInversion's released example preprocesses to
+    # (LeGrad's LePreprocess; positional embeddings are resampled for it, exactly as
+    # their vit_dynamic_size_forward does via timm resample_abs_pos_embed).
+    # Measured on full COCO val2017: the native 336 (no posemb resample) gives
+    # MI 53.71 vs 448's 56.96 -- the finer 32x32 explainability grid is worth
+    # 3.25 points, and the resample costs nothing.
+    # NOTE the paper itself never states an inference resolution; 448 comes from
+    # their example script only.
+    image_size: 448
+    robust_norm_quantile: null   # null = official min-max map normalisation
+    # Region masks are resized to this square before the optimisation: the expl map
+    # is resized to MASK resolution, so native-resolution masks would make cost
+    # scale with image area, and a region batch must share one (H, W).
+    mask_size: 448
+    # Regions optimised per call. MaskInversion peaked 19.1 GB at R=30 / OOM at
+    # R=100 on 32 GB in the authors' measurements, and saco_crowded reaches ~62
+    # regions/image — so images are CHUNKED rather than trusted to fit.
+    max_regions: 16
+  # Output-name suffix: empty at the paper anchor weight (0.0), `_a<alpha>`
+  # otherwise, so a run with another anchor weight cannot overwrite these
+  # results.
+  anchor_tag: ${sear_anchor_tag:${protocol.mask_inversion.alpha},0.0}
+
+mask_inversion: ${protocol.mask_inversion}
+
+# null = each dataset entry's own `limit`; set to cap IMAGES uniformly (smoke runs).
+limit_override: null
+
+# Names this config's outputs; keeps its prediction stores and results json from
+# colliding with the Alpha-CLIP run's under the same dataset names.
+run_tag: maskinversion_region${protocol.anchor_tag}
+out_subdir: maskinversion_region${protocol.anchor_tag}
+out_name: maskinversion_region${protocol.anchor_tag}.json
+predictions_kind: maskinversion_region${protocol.anchor_tag}

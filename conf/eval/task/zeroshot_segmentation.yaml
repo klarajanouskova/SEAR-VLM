@@ -1,0 +1,9 @@
+# @package _group_
+# Zero-shot segmentation from dense patch features: per-mode threshold sweep
+# over raw-cosine similarity maps (mIoU_oracle / mIoU_heldout / neg_fp_*),
+# task-local metrics (evaluation/dense/zeroshot_segmentation/metrics.py).
+# Result keys are prefixed "<mode>/" per requested readout mode. Per-task
+# options (modes, n_thresholds, threshold_split) live in the dataset spec's
+# tasks.zeroshot_segmentation block.
+# Composed under tasks_cfg.zeroshot_segmentation.
+metrics: []

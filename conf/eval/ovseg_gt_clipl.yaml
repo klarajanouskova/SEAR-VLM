@@ -1,0 +1,32 @@
+# @package _global_
+# GT-mask open-vocab segmentation retrieval (Protocol B, seg_gtmask_retrieval
+# only — MaskInversion-style: rank the class vocabulary against each GT-mask
+# region) for the frozen CLIP-L-336 backbone. patchtext_seg (Protocol C) and
+# ovseg_regions (Protocol A, needs SAM2 proposals) are deliberately out of
+# scope — everything except the encoder column and the `benchmarks:` task
+# filter is inherited verbatim from eval/ovseg_bench, so the dataset/task
+# protocol itself is the shipped one.
+#
+# One column: base_CLIP-L-336, the frozen off-the-shelf backbone. The SEAR-CLIP
+# rows come from eval/aaai_ovseg with `eval/aaai_ckpt@aaai_ckpt=<run>` (e.g.
+# aaai_s1_qwen_clip_hn). `share_trunk: true` is kept for parity with the other
+# shards; with a single column it has no effect.
+#
+# Run (full protocol, one benchmark entry per shard):
+#   python scripts/eval/dense_bench.py --config-name eval/ovseg_gt_clipl \
+#       models.device=cuda limit=-1
+defaults:
+  - ovseg_bench
+  - _shared/ovseg_gt_readouts_default
+  - _shared/encoders_clip_l
+  - _self_
+
+out_subdir: ovseg_gt_clipl
+share_trunk: true
+
+# Full split (-1), the value every published ovseg cell was run at (the parent
+# eval/ovseg_bench defaults to a 10-image smoke run).
+# seg_gtmask_retrieval is one ViT forward per image plus a cheap region-pool +
+# rank step (~0.1-0.2 s/image), so the full 2 x 5,000 = 10,000 images take well
+# under an hour.
+limit: -1

@@ -1,0 +1,9 @@
+# @package _group_
+# GT-region recognition: pool every GT region through the model's attention
+# head and rank it against the per-image candidate labels (hard negatives
+# where the dataset has them). Metrics (region_top1/5, neg_outrank_rate) are
+# task-local (evaluation/dense/region_recognition/metrics.py), not registry
+# metric specs — per-task options (source, mask_threshold) live in the
+# dataset spec's tasks.region_recognition block, all explicit.
+# Composed under tasks_cfg.region_recognition.
+metrics: []

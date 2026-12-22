@@ -1,0 +1,23 @@
+# @package _global_
+# LVIS region-recognition matrix (eval/lvis_regioncls) with the alpha-channel
+# readout and the crop control. Used by eval/lvis_alphaclip and
+# eval/lvis_alphaclip_b16.
+benchmarks:
+  - dataset: lvis
+    split: val
+    tasks:
+      lvis_region_recognition:
+        sources: [box, mask]
+        mask_threshold: 0.25
+        keep_parenthetical: false
+        template: ${protocol.template}
+        # lvis_regioncls runs [crop, map_global, gap, value_pool]. map_global,
+        # gap and value_pool are SigLIP2-only readouts: map_global needs a
+        # gradable attention-pool head, gap and value_pool need
+        # project_patch_tokens(..., head=). The CLIP-family columns these configs
+        # evaluate provide neither, so only `crop` (a global image path) remains.
+        baselines: [alpha, crop]
+        readout_options:
+          # Memory/throughput knob: the alpha path is one independent ViT
+          # forward per region, so the batch size cannot move a number.
+          alpha_batch_size: 16

@@ -1,0 +1,15 @@
+# @package _global_
+# Alpha-CLIP-B/16 at 224px.
+# Instance-COCO with the 1.5x masked-crop-and-alpha readout and the upstream prompt template.
+# Compare these rows only with other B/16 rows, not with the L/336 ones.
+#   python scripts/eval/alphaclip_region.py --config-name eval/alphaclip_b16_native_region_tmpl
+defaults:
+  - alphaclip_b16_native_region
+  - _self_
+models_eval:
+  alphaclip: {backbone: alphaclip_b16, alpha: true}
+methods:
+  - {name: alphaclip_masked_crop_alpha, kind: masked_crop_alpha, model: alphaclip}
+prompt_template: "a photo of a {c}."
+out_subdir: alphaclip_b16_native_region_tmpl
+out_name: alphaclip_b16_native_region_tmpl.json

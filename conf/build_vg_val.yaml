@@ -1,0 +1,55 @@
+# Build a frozen Visual Genome evaluation shard (scripts/preprocess/build_vg_val.py).
+#
+# Run once; the shard is then read by in-training validation and by the VG
+# benchmark. Freezing pins the image subset, the vocabulary AND the sampled hard
+# negatives, so every run answers identical questions.
+#
+# The defaults below build the paper's 500-image development shard. For the
+# 5,000-image test shard see the script docstring (seed 1, excluding the
+# development shard).
+#
+# path: loaded at runtime from conf/path/ (see util.path_config).
+
+defaults:
+  - _self_
+
+vg_val:
+  # Output dir for the shard; the filename is vg_val_<folder>_<n_images>.json.
+  out_dir: ${path.data}/vg_val
+
+  # Disjointness guard. Point this at the DEVELOPMENT shard JSON when building the
+  # test shard: its image_ids are dropped from the eligible pool BEFORE sampling,
+  # so the two shards share no image. Two independent seeds are not disjoint on
+  # their own. null (the development shard itself) = no exclusion.
+  exclude_shard: null
+
+  # Split guard: the builder accepts VG_100K only and raises on anything else.
+  folder: VG_100K
+
+  # 500 images is about 7k object regions: enough to rank checkpoints while
+  # staying cheap enough to run at every in-training evaluation.
+  num_images: 500
+
+  # Global candidate vocabulary = the top-K synsets by frequency. K=1000 covers
+  # 95.3% of surviving objects in VG_100K.
+  vocab_k: 1000
+
+  # Drop boxes below this fraction of image area (also applied to caption
+  # regions): at 16-px patches on 384px, 0.5% area is about 1.4 patches.
+  min_area_frac: 0.005
+  # Two same-synset boxes overlapping at this IoU are ONE object; VG annotates
+  # the same thing repeatedly.
+  dedup_iou: 0.7
+
+  # Hard negatives, frozen into the shard. Sampled per image from the vocabulary,
+  # excluding every synset present AND its WordNet relatives (hypernyms to the
+  # root and the full hyponym closure). VG is not exhaustively annotated, so
+  # unlike SACo-Gold these are not verified absent. 20 matches SACo-Gold's cap,
+  # so candidate-set sizes are comparable.
+  n_negatives: 20
+
+  # Cap on region descriptions per image (VG ships about 50). Fixed, so the
+  # chance level of the within-image retrieval is identical across checkpoints.
+  max_caption_regions: 16
+
+  seed: 0

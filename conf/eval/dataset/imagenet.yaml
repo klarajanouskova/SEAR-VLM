@@ -1,0 +1,24 @@
+# @package datasets.imagenet
+defaults:
+  - /data@data: imagenet
+  - _self_
+# Official ImageNet-1k val (our 'test' split), zero-shot classification.
+# Loader comes from conf/data/imagenet.yaml (its split is unused — the
+# runner passes ours).
+split: test
+classnames: 'imagenet:openai'              # or imagenet:typeof (verbose names)
+prompt_template: "This is a photo of {c}."
+tasks:
+  classification: {}
+  # Single-positive multilabel diagnostic (each image's int label = one
+  # positive over the 1000-class vocab): the top-score-distribution baseline
+  # that contextualizes COCO/SACo firing rates (ex multilabel_topscore).
+  # best_f1 is left out — its full score dump is memory-heavy at 50k x 1000.
+  multilabel:
+    target: multihot
+    metrics:
+      - {name: counts}
+      - {name: threshold_prf1, thresholds: [0.01, 0.05, 0.1, 0.2, 0.3, 0.5]}
+      - {name: topk_prf, ks: [1, 5]}
+      - {name: image_map}
+      - {name: top_score_stats}

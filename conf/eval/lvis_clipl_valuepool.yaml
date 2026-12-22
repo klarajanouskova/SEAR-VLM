@@ -1,0 +1,65 @@
+# @package _global_
+# LVIS v1 macro region recognition — the MaskCLIP value-pooling readout on
+# frozen CLIP-L/336. One column, one readout: fills the LVIS cells of the
+# `base_CLIP-L-336::MaskCLIP value pooling` row of the paper table.
+#
+# WHY THIS IS A SEPARATE CONFIG FROM eval/lvis_clipl. That shard NARROWED its
+# baselines to `[crop]` with a comment saying `value_pool` raises
+# NotImplementedError on CLIP (it crashed a run one minute in). That
+# comment is now STALE: `CLIP.project_patch_tokens` exists (models/clip.py), the
+# capability probe `_has_value_projection` passes for CLIP, and
+# the guard accepts it. Only `map_global` is still genuinely unserveable
+# (no gradable pool head). lvis_clipl.yaml is left untouched so its three
+# published columns are not re-measured — this config adds the missing readout
+# to the base column ONLY, at the same protocol.
+#
+# THE PREFIX FIX THIS DEPENDS ON. CLIP's sequence is [CLS, patch_0, …] and LVIS's
+# value_pool branch indexes the PROJECTED tensor with patch-grid bag indices.
+# Before evaluation/dense/lvis/runner.py stripped the prefix
+# (`encoder.patch_only`), a CLIP column here would have read patch_{i-1} for
+# every bag and never reached the last patch — silently wrong, not a crash. Do
+# not run this config against a checkout without that fix.
+#
+# PROTOCOL is eval/lvis_regioncls verbatim (sources, mask_threshold, template,
+# parenthetical handling) plus lvis_clipl's limit, so these numbers sit in the
+# same column as the published CLIP-L crop/pool cells and mean the same thing.
+#
+# limit: 5000 — identical to eval/lvis_clipl.yaml, and for its reason: at 5,000
+# images every one of the 178 rare categories and all 1,200 rare instances
+# survive, so the macro mean is taken over the same class set as the full split.
+# Do NOT lower it: a subset that thins the rare band changes what the headline
+# macro number means, and this row would stop being comparable to the crop row
+# beside it.
+#
+# Run:
+#   python scripts/eval/dense_bench.py --config-name eval/lvis_clipl_valuepool \
+#       models.device=cuda
+#   # smoke (a few images, numbers meaningless):
+#   python scripts/eval/dense_bench.py --config-name eval/lvis_clipl_valuepool \
+#       models.device=cuda limit=8
+defaults:
+  - lvis_regioncls
+  - _shared/encoders_clip_l
+  - _self_
+
+out_subdir: lvis_clipl_valuepool
+limit: 5000
+
+# One column: no trunk to share, so the gate has nothing to do.
+share_trunk: false
+
+benchmarks:
+  - dataset: lvis
+    split: val
+    tasks:
+      lvis_region_recognition:
+        sources: [box, mask]
+        mask_threshold: 0.25
+        keep_parenthetical: false
+        template: ${protocol.template}
+        # ONLY value_pool. The implicit region_pool readout is NOT re-run — it is
+        # already published from eval/lvis_clipl for this exact column, and the
+        # harvest keeps the first value on a duplicated row x column x metric and
+        # warns. Re-measuring it would buy a warning at the price of a second
+        # full pass over 5,000 images.
+        baselines: [value_pool]

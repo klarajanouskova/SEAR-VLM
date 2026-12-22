@@ -1,0 +1,66 @@
+# @package _global_
+# Resolution control for the MaskInversion row: run BOTH readouts at BOTH
+# resolutions on the same regions, so the 448-vs-336 asymmetry in the main table
+# can be priced instead of assumed.
+#
+#   python scripts/eval/alphaclip_region.py \
+#       --config-name eval/maskinversion_region_resmatch
+#
+# The main suite reports MaskInversion at 448 (the LeGrad engine's inference
+# size, position embeddings interpolated from the 336-native checkpoint) while
+# clip_crop / clip_full_image encode at the backbone's native 336. That is
+# defensible — 336 is how you actually run this CLIP — but it is not a
+# resolution-matched comparison, and MaskInversion gains +3.25 on COCO from 448.
+# This config fills in the other two corners:
+#
+#           |      336                    |      448
+#   --------+-----------------------------+-----------------------------
+#   MI      | mask_inversion_336 (NEW)    | mask_inversion (main suite)
+#   crop    | clip_crop (main suite)      | clip448_crop (NEW)
+#
+# Note the two axes are NOT the same mechanism, which is the point of measuring
+# rather than reasoning: for MaskInversion `image_size` sets the explainability
+# GRID it matches the mask against (448/14 = 32x32 vs 336/14 = 24x24), whereas
+# for crop it sets how many pixels the tight box is resized INTO. Crop already
+# gets far more effective region detail (a small region fills the whole crop
+# frame), so raising its input size may do very little — that is the hypothesis.
+defaults:
+  - maskinversion_region
+  - _self_
+
+# Two entries on the SAME checkpoint, differing only in the resolution the tower
+# is run at. `input_resolution` interpolates the learned position embeddings
+# (models.finetune_adapter.set_input_resolution); 448 = 32 * patch 14.
+models_eval:
+  clip:    {backbone: clip_large_336, alpha: false}
+  clip448: {backbone: clip_large_336, alpha: false, input_resolution: 448}
+
+methods:
+  # MaskInversion at the engine's 336 — the missing corner. Uses `clip` (native
+  # tower); MI's own resolution is protocol.mask_inversion.image_size below, NOT the
+  # adapter override, because the LeGrad engine does its own preprocessing.
+  - {name: mask_inversion_336, kind: mask_inversion, model: clip}
+  - {name: clip_crop,          kind: crop,           model: clip}      # 336, reference
+  - {name: clip448_crop,       kind: crop,           model: clip448}   # 448, the control
+  - {name: clip_full_image,    kind: full_image,     model: clip}      # 336, reference
+  - {name: clip448_full_image, kind: full_image,     model: clip448}   # 448
+
+protocol:
+  mask_inversion:
+    image_size: 336        # the corner being filled
+    fast_decomposition: true
+    max_regions: 16        # pinned, as everywhere else — chunk size perturbs results
+
+# Two small, opposed datasets: imagenet_s is where MaskInversion loses hardest
+# (-10.2 vs crop) and saco_metaclip is a clear win (+5.1), so the control tests
+# both directions rather than only the flattering one.
+datasets:
+  - name: imagenet_s
+    limit: -1            # 12,419 images / 12,419 regions
+    bench: {dataset: imagenet_s, split: validation, classnames: openai}
+  - name: saco_metaclip
+    limit: -1            # 598 images / 20,144 regions
+    bench: {dataset: saco_gold, split: metaclip_a, max_negatives: "${protocol.max_negatives}"}
+
+run_tag: maskinversion_resmatch
+out_name: maskinversion_region_resmatch.json

@@ -1,0 +1,13 @@
+# @package datasets.breeds
+defaults:
+  - /data@data: breeds
+  - _self_
+# BREEDS superclass tasks over ImageNet val (Santurkar et al.). Each task
+# covers a curated subset of ImageNet leaves grouped into superclasses; images
+# outside a task's coverage are orphans, masked per level. Loader/levels come
+# from conf/data/breeds.yaml (its split is unused — the runner passes ours).
+split: test
+prompt_template: "This is a photo of {c}."
+tasks:
+  hierarchy:
+    classname_lemma: first    # first WordNet lemma per class name | full string

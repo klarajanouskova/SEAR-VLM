@@ -1,0 +1,103 @@
+# @package _global_
+# Shared finetune defaults. The recipes in this directory (aaai_s1_*, aaai_s2_*)
+# inherit from this and override the relevant axis.
+#
+# Run:
+#   python scripts/finetune/finetune.py --config-name finetune/aaai_s1_qwen_large_hn
+#
+# Override anything from the CLI:
+#   ... --config-name finetune/aaai_s1_qwen_large_loraall_hn data.batch_size=128 optim.lr=3e-4
+
+defaults:
+  - /data: imagenet
+  - /data/view: none
+  - logging: wandb
+  - _self_
+
+run_name: ???           # Required: unique identifier for this run, used for ckpt + logging.
+project_line: ???       # Required: checkpoint subdirectory that groups related runs (the
+                        # paper recipes use `aaai`). Routes the checkpoint dir — no
+                        # silent default, every recipe declares where its runs live.
+seed: 0
+epochs: 5
+log_every: 50           # Optimizer steps between train-loss log entries.
+eval_every: 1           # Validation pass every N epochs.
+eval_at_start: true     # ALWAYS validate BEFORE training (untuned baseline at step 0).
+                        # Required policy: every finetune logs the
+                        # pre-tuning reference so "did it improve?" is answerable and runs
+                        # starting from the same checkpoint share an identical step-0 point.
+                        # Do not set false without an explicit reason.
+mixed_precision: bf16   # one of: no, fp16, bf16.
+grad_accum_steps: 1
+grad_clip: 1.0          # null to disable.
+out: ${path.ckpt}/finetune/${project_line}    # Checkpoint root (absolute → overrides cfg.path.out);
+                        # run_name is appended.
+save_last: true         # Overwrite a 'last/' checkpoint after every intra-epoch eval and at
+                        # every epoch end (resume from it after an interruption).
+last_checkpoint_format: lean  # lean: intermediate last/ saves skip parameters that are frozen
+                        # for the whole run (the pretrained trunk) and keep only what a
+                        # resume needs (trainable params, all buffers, optimizer, scheduler,
+                        # RNG, counters). They are resumable (resume_mode=full/extend) but
+                        # NOT loadable by evaluation. The final epoch-end last/ and best/,
+                        # best_loss/, snapshot_step_<N>/ are always full.
+                        # full: every last/ save is a full Accelerate checkpoint.
+save_snapshot_every_evals: 0  # >0: also keep an immutable snapshot_step_<N>/ every Kth eval
+resume_from: null       # Set to a checkpoint dir to resume; null = fresh run.
+resume_mode: full       # full: model+optim+sched+counters. extend: like full but
+                        # re-stretch the cosine to the new `epochs` so the LR keeps
+                        # decaying across the added epochs. weights: warm-start from
+                        # model weights only (fresh optim/schedule/counters).
+                        # weights_partial: like weights but shape-tolerant — loads
+                        # every name/shape-compatible tensor and keeps the rest at
+                        # init (warm-start across a backbone/resolution change, e.g.
+                        # 384->512, where the pos-embed table differs in length).
+resume_skip_keys: null  # weights_partial only: list of key substrings to keep
+                        # native (not grafted from the ckpt) even if compatible —
+                        # e.g. ["vision_model.base_model.model.head."] to keep the
+                        # 512 tower's own SigLIP pool head in a per_token warm-start.
+
+# Secondary checkpoint: in addition to best/ (primary monitor) and last/, save
+# a best_loss/ checkpoint at the best (min) value of this validation-loss
+# metric. Set loss_monitor: null to disable. Best-effort: if a run's task does
+# not emit this key, best_loss/ is skipped with a warning (the run does NOT
+# fail) — so this default is safe for tasks that don't produce val/global_loss.
+loss_monitor: val/global_loss
+loss_monitor_mode: min
+
+# Reproducibility — PyTorch-Lightning-style seeding consolidated in finetune.repro.
+repro:
+  deterministic: false           # Enables torch.use_deterministic_algorithms + cudnn.deterministic.
+  device_specific_seed: true     # Per-rank seed offset (PL default); avoids rank-correlated augs.
+
+# Paradigm-specific; set by per-strategy configs.
+task:
+  # One of: classification, in_batch_contrastive, region_contrastive,
+  # crop_contrastive, owl_detection, global_multilabel_contrastive
+  # (finetune/tasks/__init__.py::build_task); the paper recipes use region_contrastive.
+  name: ???
+
+models:
+  default_backbone: siglip2_base
+  device: cuda          # Accelerate will override for distributed runs.
+  cache_dir: null
+
+data:
+  # Training split lives under {path.data}/{dataset_folder}/imagenet_pytorch/train
+  split: train
+  val_split: test       # the standard val set, exposed as 'test' in imagenet1k.py
+  batch_size: 128
+  eval_batch_size: 256
+  num_workers: 8
+
+# adapter / head / loss are picked by the per-strategy configs.
+
+optim:
+  name: adamw
+  lr: 1e-3
+  weight_decay: 0.05
+  betas: [0.9, 0.999]
+  no_decay_norm_bias: true   # exclude 1-D params (biases, norms) + logit_scale/bias from weight decay (standard practice). false = decay everything (legacy).
+
+scheduler:
+  name: cosine
+  warmup_steps: 500

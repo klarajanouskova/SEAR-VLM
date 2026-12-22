@@ -1,0 +1,7 @@
+defaults:
+  - base
+
+dataset: 'CocoInstances'
+dataset_folder: 'COCO'
+split: 'val'                              # train | val
+year: 2017

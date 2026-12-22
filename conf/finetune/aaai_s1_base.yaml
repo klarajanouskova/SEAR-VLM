@@ -1,0 +1,9 @@
+# @package _global_
+# Stage 1 on the grounded-concept corpus with the SigLIP2-B/16@384 backbone. It is
+# the warm start of aaai_s2_base_hn and aaai_s2_base_nohn (hard-negative
+# comparison). See aaai_s1.yaml for the full recipe.
+defaults:
+  - aaai_s1
+  - _self_
+models:
+  default_backbone: siglip2_base_384

@@ -1,0 +1,17 @@
+# @package _global_
+# Export the Alpha-CLIP region results into the paper_eval unified-table tree
+# (scripts/report_gen/export_alphaclip_to_paper_eval.py).
+#
+# Sources are read IN ORDER and the first one providing a dataset wins. The
+# `.superseded.json` file holds datasets measured under an earlier row set (the
+# results writer sets it aside rather than mixing protocols); the `alpha` row is
+# an independent forward pass, so those numbers remain valid.
+src_json:
+  - ${path.report}/${sear_user:}/alphaclip_region/alphaclip_region.json
+  - ${path.report}/${sear_user:}/alphaclip_region/alphaclip_region.superseded.json
+  # VG conditioned on the RAW GT BOX, kept aside when VG was re-run against
+  # sam3_gtbox_mask (the two are different regions -> different columns).
+  - ${path.report}/${sear_user:}/alphaclip_region/alphaclip_region_vg_box.json
+# Alpha-CLIP is another MODEL on the same eval, so it is written into the main
+# region grid as a new model ROW (not a separate column family).
+results_root: paper_eval_region

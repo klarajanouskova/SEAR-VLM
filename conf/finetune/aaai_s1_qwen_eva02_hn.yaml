@@ -1,0 +1,39 @@
+# @package _global_
+# SEAR-EVA-CLIP: single-stage STRAP recipe, EVA02-CLIP-B/16-224, WITH
+# style-matched hard negatives. Same recipe as aaai_s1_qwen_clip_hn/aaai_s1_qwen_dino_hn (qwen
+# data, cold start, "phase 2 run as phase 1", see aaai_s1_qwen.yaml) for a
+# fourth backbone. Built directly on generic aaai_s2 (not an aaai_s2_eva02_hn
+# sibling — none exists, since there is no grounded-concept two-stage
+# curriculum for this backbone, only this single-stage recipe).
+#
+# Eight epochs. The paper checkpoint is this run's best development checkpoint
+# (step 18,207, the end of the seventh epoch). A later resume to 12 epochs did
+# not improve on it. aaai_s1_qwen_eva02_loraall_hn inherits this file and sets
+# its own epochs.
+defaults:
+  - aaai_s2
+  - _self_
+
+models:
+  default_backbone: eva02_clip_base_16_224
+loss:
+  name: in_batch_infonce
+  kwargs:
+    symmetric: true
+region:
+  hard_negatives: true
+logging:
+  project_name: sear-vlm
+  project: sear-vlm
+  exp: aaai_ablation_clip_dino
+
+epochs: 8
+resume_from: null
+resume_mode: full
+
+data:
+  # EVA02-B is small (~86M vision params vs. CLIP-L/DINOv3.txt-L's ~304M), so it
+  # uses a larger batch than the 512 of the ViT-L pool_head recipes. Lower it if
+  # it does not fit your GPU.
+  batch_size: 768
+  eval_batch_size: 768

@@ -1,0 +1,32 @@
+# @package _global_
+# LVIS v1 val macro region recognition (1203-way, rare/common/frequent bands)
+# for ONE AAAI checkpoint. Protocol inherited VERBATIM from eval/lvis_regioncls.
+#
+# One config serves every checkpoint family. The baseline readouts map_global,
+# gap and value_pool need surfaces only some backbones provide (map_global needs
+# a SigLIP2-style attention pool head); with `unsupported_readouts: skip` a
+# readout the loaded column cannot serve is dropped for that run with one log
+# line, and the implicit region_pool row is always scored.
+#
+# Run:
+#   python scripts/eval/dense_bench.py --config-name eval/aaai_lvis \
+#       eval/aaai_ckpt@aaai_ckpt=aaai_s1_large models.device=cuda limit=5000 \
+#       out_subdir=aaai_lvis_s1_large
+# Only the region_pool row (e.g. a WiSE-FT sweep over a CLIP, DINOv3.txt or
+# EVA02-CLIP checkpoint, where crop and the other baselines would roughly double
+# the cost): add `readouts_filter=[region_pool]`.
+defaults:
+  - lvis_regioncls
+  - aaai_ckpt: aaai_s1_qwen_large_hn  # override: eval/aaai_ckpt@aaai_ckpt=<run>
+  - _self_
+
+out_subdir: aaai_lvis              # see the note in eval/aaai_fg_ovd.yaml
+
+# 5,000 images — PINNED, do not raise or lower. It is the smallest subset holding
+# every rare instance (1200/1200) and every category present in val, so the macro
+# means are over the IDENTICAL class set as the full split, and it is the value
+# every LVIS column in the paper table already uses. A different limit here would make
+# these rows non-comparable with those columns.
+limit: 5000
+share_trunk: false
+unsupported_readouts: skip

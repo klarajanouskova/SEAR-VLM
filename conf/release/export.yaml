@@ -1,0 +1,23 @@
+# @package _global_
+# Config for scripts/release/export_release.py: turn a paper best/ checkpoint
+# (a full Accelerate checkpoint) into a release folder that holds only the
+# learned tensors. See finetune/release.py for the format.
+#   python scripts/release/export_release.py recipe=aaai_s1_qwen_large_hn \
+#       ckpt_dir=<ckpt root>/finetune/aaai/aaai_s1_qwen_large_hn/best expected_step=24875
+
+recipe: ???             # conf/finetune/<recipe>.yaml the checkpoint was trained with
+recipe_overrides: []    # Hydra overrides the run was launched with, if any
+ckpt_dir: ???           # the run's best/ directory (must contain model.safetensors)
+out_dir: null           # null = <path.out>/release/<recipe>
+expected_step: null     # selected step from docs/provenance.md; null skips the check
+overwrite: false        # replace an earlier export in out_dir
+
+# Largest allowed |checkpoint - fresh build| over the frozen trunk, after casting
+# the fresh build to the checkpoint's dtype. Keep 0: a non-zero difference means
+# the base model changed since training, and the release would not reproduce the
+# trunk the paper numbers were evaluated with.
+frozen_atol: 0.0
+
+models:
+  device: cpu           # the build is fp32; cpu needs ~2x the full checkpoint in RAM
+  cache_dir: null       # null = path.ckpt, as in training

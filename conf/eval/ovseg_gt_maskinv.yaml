@@ -1,0 +1,93 @@
+# @package _global_
+# GT-mask open-vocab segmentation retrieval (Protocol B, seg_gtmask_retrieval)
+# for the paper's MaskInversion column (arXiv:2407.20034) on frozen CLIP-L/336.
+#
+# WHY THIS FILE EXISTS. MaskInversion has a row on every other benchmark in the
+# table — FG-OVD (conf/eval/fg_ovd_maskinv.yaml), RefCOCO/+/g + PhraseCut
+# (refexp_maskinv), LVIS (lvis_maskinv) and the region grid
+# (maskinversion_region) — but NOT on ovseg, whose Protocol B is the one task
+# the method was literally designed for (rank a vocabulary against a GT mask).
+# Its cell was blank only because the readout axis reached this task late
+# (`seg_gtmask_retrieval` joined READOUT_AXIS with FG-OVD); nothing about the
+# method or the protocol was in the way.
+#
+# ONE column, ONE readout. MaskInversion is a READOUT of an ordinary frozen
+# CLIP, so the method and its controls would share a column, a checkpoint and a
+# forward — but the controls are already in the table from their own shards
+# (`base_CLIP-L-336` from eval/ovseg_gt_clipl.yaml, `base_CLIP-L-336::crop`
+# from eval/ovseg_gt_crop.yaml). Re-running them here would cost a second full
+# pass to reproduce numbers that exist AND hand the harvest the same
+# row x column x metric from two trees, which it resolves by keeping the first
+# and warning. Only `mask_inversion` runs — the same choice the region-grid
+# anchor configs make.
+#
+# PROTOCOL: anchor alpha = 0, matching the pinned MaskInversion protocol and
+# every other alpha=0 MaskInversion row in this table. The anchor sweep is the
+# `protocol.mask_inversion.alpha` override below; its rows are reported
+# separately.
+#
+# COST: ~123-135 ms/region at 448px (measured, A100) against ~0.06 ms/region for
+# mask pooling. Protocol B emits one region per (image, present class): the two
+# 5,000-image splits carry ~8 classes/image, so ~80k regions ~= 3h of pure
+# readout — far longer than the pooled ovseg shards; budget a long job.
+#
+# Run (paper protocol, anchor weight alpha=0):
+#   python scripts/eval/dense_bench.py --config-name eval/ovseg_gt_maskinv \
+#       models.device=cuda limit=-1
+#
+# Anchor-weight sweep (paper 4.2: alpha * (1 - cos(LET, global)); tuned by the
+# paper for RefCOCO/RefCOCO+ only). Set `protocol.mask_inversion.alpha`; the
+# output directory gets the suffix `_a<alpha>` (ovseg_gt_maskinv_a1, _a2.5, _a5,
+# _a10), which the unified report parses back into the anchor value. Nothing
+# else changes:
+#   python scripts/eval/dense_bench.py --config-name eval/ovseg_gt_maskinv \
+#       models.device=cuda limit=-1 protocol.mask_inversion.alpha=1.0
+#   (and alpha=2.5, alpha=5, alpha=10)
+defaults:
+  - ovseg_bench
+  - _shared/encoders_clip_l
+  - _self_
+
+out_subdir: ovseg_gt_maskinv${protocol.anchor_tag}
+
+# OFF, and stated rather than inherited: a single column has nothing to share.
+share_trunk: false
+
+# Explicit -1 (all images/entry) so this can never silently inherit the parent's
+# smoke default.
+limit: -1
+
+# THE PUBLISHED PROTOCOL — the same MaskInversion block as
+# conf/eval/refexp_maskinv.yaml and conf/eval/fg_ovd_maskinv.yaml, so this cell
+# is comparable to the rest of the MaskInversion row. Every knob is required:
+# the parser refuses to invent one, because each moves the printed number.
+protocol:
+  mask_inversion:
+    iterations: 10        # paper 4.2
+    lr: 0.1               # NOT published — chosen by measurement (0.5 costs ~20 pts)
+    alpha: 0.0            # anchor regulariser off (paper value for this dataset)
+    layer_index: -1       # last-layer explainability
+    image_size: 448       # paper Appendix L; +3.25 top-1 over native 336
+    mask_size: 448        # masks rasterised at the map's own resolution
+    robust_norm_quantile: null   # null = official min-max normalisation
+    max_regions: 16       # protocol constant, not a memory dial
+    fast_decomposition: true     # exact (1.3e-15 in fp64), CLIP-only, pure speedup
+  # Output-name suffix: empty at this benchmark's paper anchor weight (0.0),
+  # `_a<alpha>` otherwise.
+  anchor_tag: ${sear_anchor_tag:${protocol.mask_inversion.alpha},0.0}
+
+benchmarks:
+  # Entry-for-entry the same matrix as eval/ovseg_gt_clipl.yaml — only
+  # `readouts` and `readout_options` differ. Restated because Hydra replaces a
+  # list wholesale; the values come from `protocol`.
+  - dataset: semseg
+    name: cocostuff
+    split: val                  # 5000 images (derived COCO-Stuff-171 maps)
+    tasks:
+      seg_gtmask_retrieval: &gtmask
+        mask_threshold: 0.25
+        readouts: [mask_inversion]
+        readout_options:
+          mask_inversion: ${protocol.mask_inversion}
+  # 5000 images (derived COCO-Object-81 maps)
+  - {dataset: semseg, name: coco_object, split: val, tasks: {seg_gtmask_retrieval: *gtmask}}

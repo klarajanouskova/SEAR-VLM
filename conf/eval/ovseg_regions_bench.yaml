@@ -1,0 +1,85 @@
+# @package _global_
+# Open-vocab segmentation via region tokens — Protocol A, TextRegion's suite
+# (evaluation/dense/ovseg/regions.py): SAM2.1 AMG proposals → MAP-head region
+# embeddings (one backbone forward per image) → vocabulary classification →
+# paste → mIoU. `conditioning: [mask, box]` adds the box-conditioned ablation
+# row (bbox of each SAM mask). Data prerequisites: see docs/datasets.md
+# and docs/evaluation.md (COCO-Stuff pixelmaps/instances, SAM2.1 checkpoint).
+#
+# GPU ONLY (SAM2.1-hiera-large AMG + full val splits):
+#   python scripts/eval/dense_bench.py --config-name eval/ovseg_regions_bench \
+#       models.device=cuda limit=-1
+# CPU sanity of the plumbing only (slow — SAM on CPU):
+#   python scripts/eval/dense_bench.py --config-name eval/ovseg_regions_bench \
+#       limit=1 viz_examples=1
+#
+# The SAM block is PINNED (TextRegion's generator settings) — these AMG
+# hyperparameters dominate Protocol A variance; the parameter hash keys the
+# per-image proposal cache at <path.out>/ovseg_sam_cache/. Run Protocol B/C
+# (conf/eval/ovseg_bench.yaml) FIRST — it is this protocol's smoke test.
+defaults:
+  - dense_bench
+  - _self_
+
+out_subdir: ovseg_regions_bench
+limit: 10                        # images per benchmark (-1 = all); GPU runs pass limit=-1
+viz_examples: 4
+# Per-image results for every scored unit (see the knob's doc in dense_bench.yaml
+# and evaluation/dense/predictions_sink.py). ON for this bench: these runs are
+# expensive and their per-unit breakdowns are what the paper analysis needs.
+save_predictions: true
+
+encoders:
+  base:
+    - {backbone: siglip2_base_384, label: "base SigLIP2-B @384"}
+  # Our trained region head — THE column this protocol exists for. Add a
+  # finetuned column exactly as in eval/dense_bench.yaml, e.g.:
+  #   finetuned:
+  #     - label: "S1 Qwen large (HN)"
+  #       config_name: finetune/aaai_s1_qwen_large_hn
+  #       ckpt_dir: ${path.ckpt}/finetune/aaai/aaai_s1_qwen_large_hn
+  #       ckpt_subdir: last
+  #       overrides: []
+  finetuned: []
+
+# Pinned AMG + protocol options. TextRegion parity: points_per_side 16, iou/
+# stability 0.6, box NMS 0.9, fuse@0.8; paste softmax ×50; prob_thd only on
+# background benchmarks (COCO-Object 0.5). multi_resolution / global_patch_filter
+# are TextRegion's tricks — DEFAULT OFF (stated divergence: our trained head
+# should not need the sink-token filter; flipping the flags measures exactly
+# that).
+sam_defaults: &sam
+  model_id: facebook/sam2.1-hiera-large
+  points_per_side: 16
+  points_per_batch: 256
+  pred_iou_thresh: 0.6
+  stability_score_thresh: 0.6
+  stability_score_offset: 1.0
+  mask_threshold: 0.0
+  box_nms_thresh: 0.9
+  fuse_mask: true
+  fuse_mask_threshold: 0.8
+  multimask_output: true
+
+ovseg_defaults: &ovseg
+  sam: *sam
+  conditioning: [mask, box]      # mask row + box-ablation row
+  mask_threshold: 0.0            # any positive patch coverage joins the bag
+  region_logit_scale: 50.0
+  prob_thd: 0.0
+  multi_resolution: false
+  global_patch_filter: false
+  global_patch_threshold: 0.07
+
+benchmarks:
+  - dataset: semseg
+    name: cocostuff
+    split: val                   # 5000 (derived COCO-Stuff-171 maps)
+    tasks: {ovseg_regions: *ovseg}
+  - dataset: semseg
+    name: coco_object
+    split: val                   # 5000 (derived COCO-Object-81 maps)
+    tasks:
+      ovseg_regions:
+        <<: *ovseg
+        prob_thd: 0.5             # TextRegion's background threshold

@@ -1,0 +1,23 @@
+# @package _global_
+# Joint COCO OVSeg, SigLIP2-large pair: untuned google/siglip2-large-patch16-384
+# vs SEAR-SigLIP2 (aaai_s1_qwen_large_hn). Both columns share one
+# pass over all 5,000 COCO val2017 images and the same cached SAM2 proposals
+# (the cache key hashes the `sam:` block only, so the backbone change does not
+# invalidate it).
+defaults:
+  - ovseg_joint
+  - _self_
+
+run_name: aaai_s1_qwen_large_hn_vs_base_1tmpl
+
+encoders:
+  # Same backbone the checkpoint was finetuned from, so the columns differ only
+  # by the trained pool head / adapter deltas.
+  base:
+    - {backbone: siglip2_large_384, label: "base SigLIP2-large @384"}
+  finetuned:
+    - label: aaai_s1_qwen_large_hn
+      config_name: finetune/aaai_s1_qwen_large_hn
+      ckpt_dir: ${path.ckpt}/finetune/aaai/aaai_s1_qwen_large_hn
+      ckpt_subdir: best
+      overrides: []

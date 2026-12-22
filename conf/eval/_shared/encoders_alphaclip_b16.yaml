@@ -1,0 +1,6 @@
+# @package _global_
+# One B/16 @224 alpha-channel encoder column: Alpha-CLIP.
+encoders:
+  base:
+    - {backbone: alphaclip_b16, label: "AlphaCLIP-B-16"}
+  finetuned: []

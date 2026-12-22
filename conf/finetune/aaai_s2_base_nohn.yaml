@@ -1,0 +1,10 @@
+# @package _global_
+# AAAI stage-2, SigLIP2-base, control: identical to aaai_s2_base_hn except this
+# flag. See aaai_s2.yaml for the full recipe.
+defaults:
+  - aaai_s2
+  - _self_
+models:
+  default_backbone: siglip2_base_384
+region:
+  hard_negatives: false            # control: identical to aaai_s2_base_hn except this flag

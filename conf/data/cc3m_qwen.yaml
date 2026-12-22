@@ -1,0 +1,20 @@
+defaults:
+  - cc3m
+
+# CC3M with qwen3.6-35b object_parts annotations (mllm-annots store, same
+# prompt/schema as the gpt-5.4 annots). The store is STILL GROWING, so for
+# run-to-run comparability the source is pinned to the 2026-07-06 frozen index
+# (76 619 images) — annotations added later are ignored until a new dated index
+# is frozen (scripts/preprocess/freeze_annot_index.py).
+#
+# ⚠ IMAGES: the qwen annotations were generated from the cc3m-wds tars, whose
+# img2dataset keying is INCOMPATIBLE with cc3m/images/train (same 9-digit stem
+# → different source image; ~50% of stems collide). The images are therefore
+# extracted into their own tree by scripts/preprocess/extract_wds_annotated.py.
+# Never point this config at cc3m/images (that keying belongs to gpt-5.4), and
+# never merge the two trees.
+dataset_folder: 'cc3m-wds-extracted'
+api_annotations_root: '${path.data}/mllm-annots/annots/qwen3.6-35b/cc3m/object_parts'
+api_annotations_key_index: '${path.data}/mllm-annots/indexes/qwen3.6-35b/cc3m_object_parts_20260706.txt'
+api_annotations_required: true
+api_annotations_only_annotated: true

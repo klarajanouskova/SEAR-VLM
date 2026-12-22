@@ -1,0 +1,53 @@
+# @package datasets.reimagenet_whole
+defaults:
+  - /data@data: imagenet
+  - _self_
+# ReImageNet — the WHOLE (unfiltered) set. "Whole" here means the FULL
+# reannotated ImageNet-val set (min_distinct_classes: 0), NOT "whole image":
+# ReImageNet ships real GT BOXES (no masks), so this is a box-level
+# region_recognition dataset just like conf/eval/dataset/reimagenet.yaml — the
+# ONLY differences from that (hard) spec are (a) min_distinct_classes 0 instead
+# of 2 (no hard multi-class filter) and (b) a stratified subset draw. It shares
+# the SAME dense loader (instances_dataset: reimagenet -> reimagenet_boxes;
+# stratified=true wires load_reimagenet_boxes(stratified=...)), the SAME
+# ImageNet-1k val image tree (images live in a different root than the annotation
+# file, so images_root is explicit), and — crucially — the SAME threshold
+# contract as reimagenet.yaml (match_iou 0.5, sam 0.5/0.5 -> store variant
+# sam3_t0.5_m0.5). This is the whole-set entry the detector prediction store
+# covers (reimagenet whole, 500-image stratified SAM3 subset,
+# "@ sam3_t0.5_m0.5"). NB: NOT the rob contract (0.0 / 0.3 / 0.5) — that is
+# imagenet_a / objectnet only; those are genuinely whole-IMAGE (no real boxes),
+# ReImageNet-whole is not.
+data:
+  reimagenet_annotations_dir: ${path.data}/ReImageNet   # shared ImageNet mount is read-only
+split: test_reimagenet                          # ReImageNet's ImageNet-val split (as reimagenet.yaml)
+# categories.yaml is ReImageNet's own clean class name vocabulary (see
+# datasets/imagenet/imagenet_prompts.py). Pinned as for reimagenet.yaml; NOT
+# consumed by region_recognition (the loader returns the vocab directly).
+classnames: 'imagenet:categories'
+prompt_template: "This is a photo of {c}."
+# Dense instances view (box-level region_recognition). GT geometry comes from the
+# reimagenet_boxes loader, NOT the multilabel `data` node above; images live in
+# the ImageNet-1k val tree (a different root than the annotation file), so
+# images_root is explicit — SAME root as reimagenet.yaml.
+instances_dataset: reimagenet
+images_root: "${path.data}/imagenet_fullres/validation"
+exclude_crowd_boxes: false
+min_distinct_classes: 0                        # 0 = the NON-hard WHOLE set (vs reimagenet.yaml's 2)
+stratified: true                              # random subset, class-stratified (the prediction-store draw)
+expand_equivalents: true
+tasks:
+  region_recognition:
+    source: box                              # ReImageNet has boxes, no masks
+    mask_threshold: 0.25
+    # gt by default; the WiSE-FT rescoring sweep overrides region_source per
+    # invocation. Thresholds match the ReImageNet prediction-store contract — match_iou
+    # 0.5, sam 0.5/0.5 -> store variant sam3_t0.5_m0.5 (SAME as reimagenet.yaml,
+    # NOT the imagenet_a/objectnet rob contract). A mismatch is a silent store
+    # miss. Ignored when
+    # region_source=gt.
+    region_source: gt
+    match_iou: 0.5
+    sam_mask_threshold: 0.5
+    sam_score_threshold: 0.5
+    sam_chunk_size: 32

@@ -1,0 +1,16 @@
+# @package _global_
+# Alpha-CLIP-B/16 and ordinary CLIP-B/16 at 224px.
+# The rest of the region grid with the 1.5x masked-crop-and-alpha readout.
+# Compare these rows only with other B/16 rows, not with the L/336 ones.
+#   python scripts/eval/alphaclip_region.py --config-name eval/alphaclip_b16_native_region_grid
+defaults:
+  - alphaclip_b16_native_region
+  - _self_
+methods:
+  - {name: alphaclip_masked_crop_alpha, kind: masked_crop_alpha, model: alphaclip}
+  - {name: alphaclip_alpha,             kind: alpha,             model: alphaclip}
+  - {name: clip_crop,                   kind: crop,              model: clip}
+datasets_filter: [visual_genome, imagenet_a, objectnet, saco_wiki_common, saco_crowded]
+run_tag: null
+out_subdir: alphaclip_b16_native_grid
+out_name: alphaclip_b16_native_grid_main.json

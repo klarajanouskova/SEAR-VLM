@@ -1,0 +1,24 @@
+# @package _global_
+# The MaskInversion anchor-sweep row (eval/maskinversion_region_anchor) over the
+# region columns its inherited dataset block does not carry: ReImageNet (hard
+# subset) and four SACo-Gold domains
+# (eval/_shared/maskinv_region_extra_datasets.yaml). Same backbone, row and
+# hyperparameters as eval/maskinversion_region_anchor; only the dataset list
+# differs. The anchor weight is required on the command line.
+#
+#   python scripts/eval/alphaclip_region.py \
+#       --config-name eval/maskinversion_region_anchor_gaps \
+#       protocol.mask_inversion.alpha=1.0 'datasets_filter=[reimagenet]'
+#
+# The report directory (maskinversion_region_a<alpha>) is the same as the
+# anchor config's, so scripts/eval/merge_maskinversion_region.py merges these
+# results with it; run one dataset per job (see
+# eval/maskinversion_region_gaps.yaml).
+defaults:
+  - maskinversion_region_anchor
+  - _shared/maskinv_region_extra_datasets
+  - _self_
+
+run_tag: maskinversion_region${protocol.anchor_tag}_gaps
+out_name: maskinversion_region${protocol.anchor_tag}_gaps.json
+predictions_kind: maskinversion_region${protocol.anchor_tag}_gaps

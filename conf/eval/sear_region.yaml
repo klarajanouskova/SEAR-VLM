@@ -1,0 +1,35 @@
+# @package _global_
+defaults:
+  - run_region_rescoring
+  - _self_
+
+task: region_recognition
+datasets_filter: [coco_instances]
+out_subdir: paper_eval_region/coco_instances
+
+# Use live SAM3 by default. Override with a populated prediction store if available.
+use_prediction_store: false
+
+model:
+  label: base_SigLIP2-L
+
+datasets:
+  visual_genome:
+    tasks:
+      region_recognition:
+        region_source: sam3_gtbox_mask
+  reimagenet:
+    tasks:
+      region_recognition:
+        region_source: sam3_gtbox_mask
+  imagenet_a:
+    tasks:
+      region_recognition:
+        region_source: sam3_gtlabel_mask
+  objectnet:
+    tasks:
+      region_recognition:
+        region_source: sam3_gtlabel_mask
+  saco_gold:
+    max_negatives: 20          # up to 20 verified-absent hard negatives (paper protocol)
+    split: wiki_common_a

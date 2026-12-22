@@ -1,0 +1,33 @@
+# @package _global_
+# Wall-clock/memory scaling of region-embedding methods vs regions-per-image R
+# (scripts/eval/region_method_timing.py). Everything fp32, batched per image;
+# preprocessing excluded. See the script docstring for the method definitions.
+#
+#   python scripts/eval/region_method_timing.py
+#   python scripts/eval/region_method_timing.py 'r_sweep=[1,4]' repeats=1
+defaults:
+  - _self_
+
+models:
+  device: cuda
+  attn_implementation: null   # SigLIP2 default (sdpa)
+
+methods:
+  - ours_maskpool
+  - crop_siglip2
+  - crop_clip336
+  - alphaclip
+  - mask_inversion_fast
+  - mask_inversion_vanilla
+
+r_sweep: [1, 2, 4, 8, 16, 32, 64]
+repeats: 3
+seed: 0
+
+mask_inversion:
+  iterations: 10     # official default (their released example uses lr 0.5 / K=10)
+  layer_index: -1    # last trunk layer only — the MaskInversion default
+  image_size: 336    # resolution-matched to crop_clip336 / alphaclip
+
+cudnn_enabled: true  # set false only on V100 (SigLIP patch-embed workaround)
+out_subdir: region_method_timing

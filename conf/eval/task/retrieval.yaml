@@ -1,0 +1,6 @@
+# @package _group_
+# Image-text retrieval. Metrics are task-local (recall computed from one
+# similarity matrix), not registry metric specs, so this list stays empty;
+# per-task knobs live in the dataset spec's `tasks.retrieval` block.
+# Emits i2t/r@{1,5,10}, t2i/r@{1,5,10}, n_images, n_captions.
+metrics: []

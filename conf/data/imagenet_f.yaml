@@ -1,0 +1,6 @@
+defaults:
+  - base
+
+dataset: 'ImageNetF'
+dataset_folder: 'ImageNetF'   # holds imagenet-F-val.txt; images reused from sibling ImageNet/
+split: 'val'                  # ImageNetF supports 'val' / 'train'

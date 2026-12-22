@@ -1,0 +1,8 @@
+# @package _global_
+# Two B/16 @224 encoder columns: Alpha-CLIP and ordinary CLIP. The CLIP column serves
+# crop / region_pool where a config requests them, never the alpha rows.
+encoders:
+  base:
+    - {backbone: alphaclip_b16, label: "AlphaCLIP-B-16"}
+    - {backbone: clip_base_16, label: "base_CLIP-B-16"}
+  finetuned: []

@@ -1,0 +1,44 @@
+# @package _global_
+# FG-OVD fine-grained caption ranking for the paper table's CROP rows:
+# `base_SigLIP2-L::crop` and `base_CLIP-L-336::crop`, which were the last blank
+# cells of those two rows on this benchmark.
+#
+# FG-OVD was the one readout-axis task with no `crop` readout — its axis was
+# `{region_pool} | REGION_EMBEDDERS` — so the crop control existed on LVIS, both
+# refexp protocols and the region grid, but not here. The readout was added to
+# evaluation/dense/fg_ovd/runner.py (sharing LVIS's `crop_features`, so the row
+# means the same thing on both benchmarks); this config is the run that fills
+# the cells.
+#
+# `readouts: [crop]` ONLY — deliberately not `[region_pool, crop]`. The
+# region_pool rows for both encoders are already in the table from
+# the SigLIP2-L FG-OVD run and eval/fg_ovd_clipl.yaml, and the unified
+# report's harvest keeps the FIRST value on a duplicated row x column x metric
+# and warns. Re-measuring them here would cost a second full pass over the eight
+# tracks to produce numbers that must agree, and would spend that pass creating
+# a warning. It also means `token_readouts` is empty, so the runner skips the
+# trunk forward and the patch-bag conversion entirely: this shard only ever runs
+# the crop re-encode.
+#
+# `sources: [box]` for the same reason it is not [box, mask]: crop is
+# BOX-defined — the crop comes from the instance box whether or not a mask
+# exists — so the runner scores it once, under `box`. Naming `mask` here would
+# decode masks for a variant that is then dropped.
+#
+# Run:
+#   python scripts/eval/dense_bench.py --config-name eval/fg_ovd_crop \
+#       models.device=cuda limit=-1
+defaults:
+  - fg_ovd
+  - _shared/fg_ovd_readouts_crop
+  - _shared/encoders_siglip2_l_clip_l
+  - _self_
+
+out_subdir: fg_ovd_crop
+limit: -1              # all images per track, matching both shards above
+
+# OFF, and stated rather than inherited. The two columns are different
+# BACKBONES (SigLIP2-L/16@384 vs HF CLIP-L/14@336), so the gate in
+# evaluation/dense/trunk_sharing.py could never find them trunk-equivalent —
+# and this shard reads no trunk tokens anyway.
+share_trunk: false

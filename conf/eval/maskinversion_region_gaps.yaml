@@ -1,0 +1,23 @@
+# @package _global_
+# MaskInversion on CLIP-L/14@336 (eval/maskinversion_region) over the region
+# columns that the inherited alphaclip_region.yaml dataset block does not carry:
+# ReImageNet (hard subset) and four SACo-Gold domains
+# (eval/_shared/maskinv_region_extra_datasets.yaml). Same backbone, rows and
+# hyperparameters as eval/maskinversion_region; only the dataset list differs.
+#
+#   python scripts/eval/alphaclip_region.py \
+#       --config-name eval/maskinversion_region_gaps 'datasets_filter=[reimagenet]'
+#
+# Results land in the parent's out_subdir under their own run_tag, so
+# scripts/eval/merge_maskinversion_region.py merges them with the parent's
+# per-dataset results. That merge compares the `rows` of every result file, so
+# `methods` stays inherited. Run one dataset per job (datasets_filter): the
+# results-json update inside alphaclip_region.py is read-then-write, not atomic.
+defaults:
+  - maskinversion_region
+  - _shared/maskinv_region_extra_datasets
+  - _self_
+
+run_tag: maskinversion_region${protocol.anchor_tag}_gaps
+out_name: maskinversion_region${protocol.anchor_tag}_gaps.json
+predictions_kind: maskinversion_region${protocol.anchor_tag}_gaps

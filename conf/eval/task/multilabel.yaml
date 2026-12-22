@@ -1,0 +1,13 @@
+# @package _group_
+# Whole-image multilabel classification: per-(image, candidate) scores vs a
+# multi-hot ground truth. Thresholds are calibrated probabilities for SigLIP
+# (scale+bias), raw cosine for CLIP-style backbones.
+# Composed under tasks_cfg.multilabel. A dataset spec may append metrics
+# (tasks.multilabel.metrics_extra) or replace this list (tasks.multilabel.metrics).
+metrics:
+  - {name: counts}                                                    # n_images, avg_candidates
+  - {name: threshold_prf1, thresholds: [0.01, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7]}
+  - {name: best_f1}                                                   # best micro-F1 operating point
+  - {name: topk_prf, ks: [1, 3, 5, 10]}
+  - {name: image_map}
+  - {name: top_score_stats}

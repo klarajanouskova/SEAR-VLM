@@ -1,0 +1,15 @@
+# wandb logging via Accelerate's tracker integration.
+# Disabled by default so smoke tests don't spam projects; enable per-run:
+#   ... logging.enabled=true logging.run_name=my-experiment
+enabled: false
+tracker: wandb
+project_name: sear-vlm             # Accelerate's tracker project name.
+project: sear-vlm                  # wandb project (passed via init_kwargs.wandb).
+entity: null                       # wandb entity / team. null → user default.
+run_name: null                     # null → wandb generates one.
+name_with_hparams: true            # append key hparams to run_name (lr, bs, LoRA r/alpha/L, seed).
+tags: []                           # extra, already-namespaced tags (e.g. exp:my_experiment); validated.
+exp: null                          # experiment id, e.g. lr_sweep → tag exp:<id>.
+phase: null                        # run intent/scale: sweep | long | smoke → tag phase:<x>.
+sweep_axis: null                   # the one varied axis (rank/alpha/layers/maphead/headlr/loralr/...) → tags axis:<n> + <n>:<val>.
+mode: online                       # online | offline | disabled.

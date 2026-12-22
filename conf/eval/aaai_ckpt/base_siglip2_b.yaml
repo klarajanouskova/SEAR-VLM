@@ -1,0 +1,17 @@
+# @package _global_
+# One encoder column: FROZEN SigLIP2-B/16@384 as released, the untuned reference
+# for the base-size runs (aaai_s1_base, aaai_s1_qwen_base_*, aaai_s2_base_*). Not
+# a checkpoint: it is a group option so that it can be selected into the
+# eval/aaai_<benchmark> configs exactly like a checkpoint. Without this column a
+# SigLIP2-B row's delta-vs-base cell stays blank, which is correct: scoring a
+# base-size run against base_SigLIP2-L would overstate every delta.
+#
+# THE LABEL IS LOAD-BEARING. The report's MODEL_ALIASES maps the stem
+# `siglip2_base` onto `base_SigLIP2-L`, so the default bench label
+# ("base SigLIP2 @384") would fold this column onto the SigLIP2-L row.
+# `base_SigLIP2-B` is the MODEL_META key itself, so it needs no alias and cannot
+# collide.
+encoders:
+  base:
+    - {backbone: siglip2_base_384, label: base_SigLIP2-B}
+  finetuned: []

@@ -1,0 +1,19 @@
+# @package _global_
+# FG-OVD benchmark matrix (eval/fg_ovd) with the alpha-channel readout and its
+# region_pool control. Used by eval/fg_ovd_alphaclip and eval/fg_ovd_alphaclip_b16.
+benchmarks:
+  - dataset: fg_ovd
+    tracks: ${protocol.tracks}
+    min_negatives: ${protocol.min_negatives}
+    tasks:
+      fg_ovd_ranking:
+        sources: [box, mask]
+        mask_threshold: 0.25
+        template: ${protocol.template}
+        readouts: [alpha, region_pool]
+        readout_options:
+          # Regions per alpha forward. The alpha path is one independent ViT
+          # forward per region (the pixels are broadcast, only the alpha
+          # channel varies), so this is a memory/throughput knob and cannot
+          # move a number.
+          alpha_batch_size: 16

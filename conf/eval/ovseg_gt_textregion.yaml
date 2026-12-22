@@ -1,0 +1,41 @@
+# @package _global_
+# Ovseg Protocol B (GT-mask region retrieval on COCO-Stuff-171 / COCO-Object-81)
+# for the TextRegion rows (arXiv:2505.23769; textregion/engine.py) — the
+# faithful multi-res + filter recipe and the no-tricks native-resolution
+# ablation. See conf/eval/fg_ovd_textregion.yaml for the two-row rationale;
+# the conditioned-MAP (default readout) and `crop` cells come from the shards
+# that already measured them.
+#
+# NOTE the global-patch filter here sees ONE region per present class (Protocol
+# B's class-union regions), so its in/out similarity score is computed over
+# that per-image class set — fewer, larger regions than the paper's SAM2
+# proposal set. Same protocol for both encoders, so the column stays a fair
+# comparison; read the absolute filter effect against that caveat.
+#
+# Run:
+#   python scripts/eval/dense_bench.py --config-name eval/ovseg_gt_textregion \
+#       models.device=cuda limit=-1
+defaults:
+  - ovseg_bench
+  - _shared/encoders_siglip2_l_clip_l
+  - _self_
+
+out_subdir: ovseg_gt_textregion
+limit: -1                 # full 5,000-image split per entry (pinned; the parent defaults to a smoke run)
+
+share_trunk: false
+
+benchmarks:
+  - dataset: semseg
+    name: cocostuff
+    split: val
+    tasks:
+      seg_gtmask_retrieval: &gtmask
+        mask_threshold: 0.25
+        readouts: [textregion, textregion_plain]
+        readout_options: &tr_opts
+          # The official defaults (scale 2016/672, filter τ = 0.07).
+          textregion:
+            scale: [2016, 672]
+            global_patch_threshold: 0.07
+  - {dataset: semseg, name: coco_object, split: val, tasks: {seg_gtmask_retrieval: *gtmask}}

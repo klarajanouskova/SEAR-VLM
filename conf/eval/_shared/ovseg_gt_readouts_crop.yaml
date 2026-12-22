@@ -1,0 +1,12 @@
+# @package _global_
+# Protocol B (seg_gtmask_retrieval) of eval/ovseg_bench with the pixel-crop
+# readout only. Used by eval/ovseg_gt_crop and eval/ovseg_gt_eva02.
+benchmarks:
+  - dataset: semseg
+    name: cocostuff
+    split: val
+    tasks:
+      seg_gtmask_retrieval: &gtmask
+        mask_threshold: 0.25
+        readouts: [crop]
+  - {dataset: semseg, name: coco_object, split: val, tasks: {seg_gtmask_retrieval: *gtmask}}

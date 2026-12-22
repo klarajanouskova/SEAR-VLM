@@ -1,0 +1,5 @@
+# Deterministic frozen-index subsampler — all keys REQUIRED (fail-fast).
+index: ???
+out: ???
+n: ???
+seed: 0

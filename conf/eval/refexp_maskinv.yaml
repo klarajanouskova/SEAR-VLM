@@ -1,0 +1,109 @@
+# @package _global_
+# Referring-expression benchmarks (RefCOCO/+/g REC + RefCOCO/PhraseCut mask-cls)
+# for the paper's MaskInversion column (arXiv:2407.20034). Everything except the
+# `readouts` lists and their hyperparameter block is inherited verbatim from
+# eval/refexp_bench, so the protocol is the shipped one.
+#
+# ONE column: MaskInversion is a READOUT of an ordinary frozen CLIP, not a model
+# of its own, so the method and its controls share a column, a checkpoint and a
+# forward — no backbone difference to confound the comparison. See
+# conf/eval/fg_ovd_maskinv.yaml's header.
+#
+#   base_CLIP-L-336 :: mask_inversion   the method under test
+#   base_CLIP-L-336 :: region_pool      the control — identical weights, the
+#                                       only difference is how the region enters
+#   base_CLIP-L-336 :: crop             the pixel-crop control
+#
+# `gap` is not requested: this config compares the method with the pooled and
+# the pixel-crop control only.
+#
+# ONE PROTOCOL CAVEAT, stated because it will be asked about. MaskInversion's
+# paper sets its anchor regulariser alpha to 5 *specifically for RefCOCO and
+# RefCOCO+* and 0 for every other dataset (4.2). This config runs alpha=0 on all
+# entries, matching the single pinned configuration in
+# the MaskInversion protocol and every other MaskInversion row in this
+# paper, so the method's hyperparameters are constant across the four benchmarks
+# rather than tuned per dataset. That makes the refexp row a slightly
+# CONSERVATIVE reading of the method (alpha=5 is the authors' tuned value here,
+# swept to a peak near 4-5 in their Appendix F) and it should be reported as
+# such. Switching to 5 would make this row incomparable to the FG-OVD/LVIS rows,
+# which is the worse trade for a cross-benchmark table.
+#
+# COST: ~123-135 ms/region at 448px against ~0.06 ms/region for mask pooling.
+# refexp is ~250k candidates across its four datasets, so each dataset is hours
+# of pure readout. `crop` adds ~10% and
+# `region_pool` is essentially free off the shared cached forward.
+#
+# Run (anchor weight alpha=0, one benchmark entry per shard):
+#   python scripts/eval/dense_bench.py --config-name eval/refexp_maskinv \
+#       models.device=cuda limit=-1
+#
+# Anchor-weight sweep, which lets the RefCOCO/RefCOCO+ rows be read at the
+# paper's own tuned setting (alpha=5) and around it. Set
+# `protocol.mask_inversion.alpha` and run the refcoco / refcoco+ entries; the
+# output directory gets the suffix `_a<alpha>` (refexp_maskinv_a1, _a2.5, _a5,
+# _a10), which the unified report parses back into the anchor value. Nothing
+# else changes:
+#   python scripts/eval/dense_bench.py --config-name eval/refexp_maskinv \
+#       models.device=cuda limit=-1 protocol.mask_inversion.alpha=1.0 \
+#       '+benchmarks_filter=[refcoco]'
+#   (and alpha=2.5, alpha=5, alpha=10; and +benchmarks_filter=[refcoco+])
+defaults:
+  - refexp_bench
+  - _shared/encoders_clip_l
+  - _self_
+
+out_subdir: refexp_maskinv${protocol.anchor_tag}
+
+# Explicit -1 (all images/benchmark) so this can never silently inherit
+# refexp_bench.yaml's limit: 10 CPU-smoke default.
+limit: -1
+
+# OFF, and stated rather than inherited: a single column has nothing to share.
+share_trunk: false
+
+# THE PUBLISHED PROTOCOL — values pinned for the paper's supplementary material
+# for exactly this table. Every knob is required: the parser refuses to invent
+# one, because each moves the printed number. Full per-knob rationale lives in
+# conf/eval/fg_ovd_maskinv.yaml; the short version:
+protocol:
+  mask_inversion:
+    iterations: 10        # paper 4.2
+    lr: 0.1               # NOT published — chosen by measurement (0.5 costs ~20 pts)
+    alpha: 0.0            # see the PROTOCOL CAVEAT in this file's header
+    layer_index: -1       # last-layer explainability
+    image_size: 448       # paper Appendix L; +3.25 top-1 over native 336
+    mask_size: 448        # masks rasterised at the map's own resolution
+    robust_norm_quantile: null   # null = official min-max normalisation
+    max_regions: 16       # protocol constant, not a memory dial
+    fast_decomposition: true     # exact (1.3e-15 in fp64), CLIP-only, pure speedup
+  # Output-name suffix: empty at this config's anchor weight (0.0), `_a<alpha>`
+  # otherwise.
+  anchor_tag: ${sear_anchor_tag:${protocol.mask_inversion.alpha},0.0}
+
+benchmarks:
+  # The eval/refexp_bench matrix with this config's readouts. Hydra replaces a
+  # list wholesale, so the nine entries are restated; each task block is written
+  # once (&rec, &mask_cls) and aliased into every entry that runs it.
+  - dataset: refcoco
+    split: val
+    tasks:
+      refexp_rec: &rec
+        candidate_sources: [gt, mattnet]
+        readouts: [mask_inversion, region_pool, crop]
+        readout_options: &mi_opts
+          mask_inversion: ${protocol.mask_inversion}
+        iou_thr: 0.5
+        min_overlap: 0.0
+      refexp_mask_cls: &mask_cls
+        readouts: [mask_inversion, region_pool, crop]
+        readout_options: *mi_opts
+        mask_threshold: 0.25
+  - {dataset: refcoco, split: testA, tasks: {refexp_rec: *rec}}
+  - {dataset: refcoco, split: testB, tasks: {refexp_rec: *rec}}
+  - {dataset: refcoco+, split: val, tasks: {refexp_rec: *rec, refexp_mask_cls: *mask_cls}}
+  - {dataset: refcoco+, split: testA, tasks: {refexp_rec: *rec}}
+  - {dataset: refcoco+, split: testB, tasks: {refexp_rec: *rec}}
+  - {dataset: refcocog, split: val, tasks: {refexp_rec: *rec}}
+  - {dataset: refcocog, split: test, tasks: {refexp_rec: *rec}}
+  - {dataset: phrasecut, split: test, tasks: {refexp_mask_cls: *mask_cls}}

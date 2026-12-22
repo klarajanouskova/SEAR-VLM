@@ -1,0 +1,12 @@
+defaults:
+  - base
+
+dataset: 'CC3M'
+dataset_folder: 'cc3m/images'          # relative to cfg.path.data; contains train/ and val/
+dataset_name: 'cc3m'
+split: 'train'                          # train | val
+prompt_name: 'object_parts'            # subdirectory name in the annotation tree
+api_annotations_root: '${path.data}/mllm-annots/annots/gpt-5.4/cc3m/object_parts'
+api_annotations_only_annotated: false
+# api_annotations_schema defaults to 'objects_parts_structured' (from base.yaml)
+# which matches the format used in the object_parts prompt

@@ -1,0 +1,41 @@
+# @package datasets.coco_instances
+defaults:
+  - /data@data: coco_instances
+  - _self_
+# COCO val2017: image-level multilabel over the 80 instance categories, plus
+# the dense region-level tasks over the same split's GT instances (the
+# ("coco", "instances") dataset view — pixel boxes + polygon masks).
+# Loader/year come from conf/data/coco_instances.yaml.
+split: val
+classnames: dataset                        # the loader's own 80-category vocabulary
+prompt_template: "This is a photo of {c}."
+# Dense instances view: which dense dataset key provides GT geometry, plus its
+# required loader keys (evaluation.dense.config.DATASETS — all explicit).
+instances_dataset: coco
+year: 2017
+tasks:
+  multilabel:
+    target: multihot
+  region_recognition:
+    source: mask
+    mask_threshold: 0.25
+    # See saco_gold.yaml — gt by default; the rescoring sweep overrides
+    # region_source. Thresholds match the COCO prediction-store contract (match_iou 0.5,
+    # sam 0.5/0.5 -> store variant sam3_t0.5_m0.5).
+    region_source: gt
+    match_iou: 0.5
+    sam_mask_threshold: 0.5
+    sam_score_threshold: 0.5
+    sam_chunk_size: 32
+  detection:
+    top_k: 100
+    iou_thr: 0.5
+    detection_score: class_x_objectness
+  zeroshot_segmentation:
+    modes: [perpatch, window3, window9]
+    n_thresholds: 21
+    threshold_split: 0.5
+  region_multilabel:
+    source: mask
+    mask_threshold: 0.25
+    thresholds: [0.3, 0.5, 0.7]

@@ -1,0 +1,44 @@
+# @package datasets.visual_genome
+defaults:
+  - /data@data: visual_genome
+  - _self_
+# Visual Genome region eval (frozen dev-val shard). Box-only — VG ships NO GT
+# masks (the instances loader refuses load_masks). Loaded through the dense
+# instances view (instances_dataset: visual_genome ->
+# evaluation.dense.visual_genome.loader.load_visual_genome); the region vocab +
+# labels come from the shard itself, NOT from a `classnames` bank, so no
+# classnames/prompt_template is pinned here. The composed `data` node
+# (VisualGenome loader) exists only to satisfy the run.yaml composition
+# invariant (cfg.datasets.visual_genome.data.dataset populated); the dense
+# region path never reads it.
+#
+# SHARD: the fresh 5,000-image TEST shard, built DISJOINT from the 500-image
+# dev/selection shard (vg_val_VG_100K_500.json, which fed training-time
+# val/dev/vg/* checkpoint selection) by excluding that shard —
+# so this is a leak-free test set (5000 imgs | 74,688 objects | 19,397
+# attributed | 79,828 caption regions).
+instances_dataset: visual_genome
+# Unused by the dense VG path (its vocab/labels come from the shard, not a
+# classnames bank), but the run.yaml composition invariant requires every
+# dataset spec to carry classnames + prompt_template.
+classnames: 'imagenet:categories'
+prompt_template: "This is a photo of {c}."
+shard: ${path.data}/vg_val/vg_val_VG_100K_5000.json
+images_root: ${path.data}/visual_genome/images
+# VG has no real split; `split` is consumed ONLY by the per-image prediction
+# store's metadata (evaluation/runner.py::_eval_one -> str(spec.split)), so a
+# descriptive tag keeps the store records self-identifying.
+split: vg_val_VG_100K_5000
+tasks:
+  region_recognition:
+    source: box                              # VG has boxes, no masks
+    mask_threshold: 0.25
+    # gt (box pooling) by default; the paper-eval sweep overrides
+    # region_source=sam3_gtbox_mask -> SAM3 box-prompt each GT box into a mask
+    # (map-head MASK pooling). Thresholds match the VG gtbox prediction-store contract
+    # (sam3box_t0.5_m0.5): sam_mask_threshold 0.5, box-score fixed 0.5.
+    region_source: gt
+    match_iou: 0.5
+    sam_mask_threshold: 0.5
+    sam_score_threshold: 0.5
+    sam_chunk_size: 32

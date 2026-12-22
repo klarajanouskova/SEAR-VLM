@@ -1,0 +1,7 @@
+defaults:
+  - base
+
+dataset: CocoSemantic
+dataset_folder: COCO
+split: val
+year: 2017

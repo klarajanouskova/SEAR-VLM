@@ -1,0 +1,11 @@
+# @package _global_
+# Recompute metrics from a per-image prediction store — NO model.
+# See scripts/eval/recompute.py.
+#
+#   python scripts/eval/recompute.py store_dir=<out>/eval/classification/imagenet/<label>
+#   python scripts/eval/recompute.py store_dir=<...> subset=/path/to/ids.txt
+#   python scripts/eval/recompute.py store_dir=<...> 'subset=[/data/a.jpg,/data/b.jpg]' save=true
+store_dir: ???     # dir holding predictions.jsonl + predictions_meta.json + cfg.yaml
+subset: null       # null=all; a file of ids (one/line), or an explicit [id, ...] list
+save: false        # write results_recomputed.json next to the store (or to `out`)
+out: null          # explicit output path for the recomputed result json

@@ -1,0 +1,91 @@
+# @package _global_
+# LVIS v1 macro region recognition (1203-way, rare/common/frequent bands) for
+# the paper's MaskInversion column (arXiv:2407.20034). Everything except the
+# `baselines` list and the MaskInversion hyperparameters is inherited verbatim
+# from eval/lvis_regioncls, so the protocol is the shipped one.
+#
+# ONE column: MaskInversion is a READOUT of an ordinary frozen CLIP, not a model
+# of its own, so the method and its controls share a column, a checkpoint and a
+# forward. See conf/eval/fg_ovd_maskinv.yaml's header.
+#
+#   base_CLIP-L-336 :: mask_inversion   the method under test
+#   base_CLIP-L-336 :: region_pool      the control, implicit (LVIS's built-in
+#                                       headline row — see below)
+#   base_CLIP-L-336 :: crop             the pixel-crop control
+#
+# `region_pool` is absent from `baselines` on purpose: it is LVIS's implicit row
+# and is deliberately NOT declarable there (config.READOUT_AXIS's `implicit`
+# set). It appears in the table regardless.
+#
+# COST — MaskInversion runs at ~123-135 ms/region at 448px (vs ~0.06 ms/region
+# for mask pooling), and LVIS at limit=5000 is ~73.6k regions x 2 sources =
+# ~147k optimisations: several hours of pure readout. The `crop` row is
+# comparatively free because the LVIS runner runs it ONCE (box-defined) rather
+# than once per source.
+#
+# Run (paper protocol, anchor weight alpha=0):
+#   python scripts/eval/dense_bench.py --config-name eval/lvis_maskinv \
+#       models.device=cuda limit=5000
+#
+# Anchor-weight sweep. The anchor term (paper 4.2: alpha * (1 - cos(LET,
+# global))) is tuned for RefCOCO/RefCOCO+ only; the sweep values below measure
+# it on LVIS. Set `protocol.mask_inversion.alpha`; the output directory gets the
+# suffix `_a<alpha>` (lvis_maskinv_a1, lvis_maskinv_a2.5, lvis_maskinv_a5,
+# lvis_maskinv_a10), which the unified report parses back into the anchor
+# value. Everything else, `crop` included, is the paper protocol:
+#   python scripts/eval/dense_bench.py --config-name eval/lvis_maskinv \
+#       models.device=cuda limit=5000 protocol.mask_inversion.alpha=1.0
+#   (and alpha=2.5, alpha=5, alpha=10)
+defaults:
+  - lvis_regioncls
+  - _shared/encoders_clip_l
+  - _self_
+
+out_subdir: lvis_maskinv${protocol.anchor_tag}
+
+# 5,000 images — the SAME value as the SigLIP2-L LVIS run and
+# eval/lvis_clipl.yaml, so this column's macro means are taken over an identical
+# class set to the base/finetuned columns already in the paper table. See
+# eval/lvis_clipl.yaml for why 5,000 is the knee (every rare instance and category survives).
+limit: 5000
+
+# OFF, and stated rather than inherited: a single column has nothing to share.
+share_trunk: false
+
+# MaskInversion hyperparameters — THE PUBLISHED PROTOCOL, pinned for the
+# paper's supplementary material. Every knob is required: the parser refuses to
+# invent one, because each moves the printed number. Full per-knob rationale
+# lives in conf/eval/fg_ovd_maskinv.yaml.
+protocol:
+  mask_inversion:
+    iterations: 10        # paper 4.2
+    lr: 0.1               # NOT published — chosen by measurement (0.5 costs ~20 pts)
+    alpha: 0.0            # anchor weight; paper: 5 for RefCOCO/+, 0 for all other datasets
+    layer_index: -1       # last-layer explainability
+    image_size: 448       # paper Appendix L; +3.25 top-1 over native 336
+    mask_size: 448        # masks rasterised at the map's own resolution
+    robust_norm_quantile: null   # null = official min-max normalisation
+    max_regions: 16       # protocol constant, not a memory dial
+    fast_decomposition: true     # exact (1.3e-15 in fp64), CLIP-only, pure speedup
+  # Output-name suffix: empty at this benchmark's paper anchor weight (0.0),
+  # `_a<alpha>` otherwise.
+  anchor_tag: ${sear_anchor_tag:${protocol.mask_inversion.alpha},0.0}
+
+benchmarks:
+  # Entry-for-entry the same matrix as eval/lvis_regioncls.yaml — only
+  # `baselines` and `readout_options` differ. Restated because Hydra replaces a
+  # list wholesale; the values come from `protocol`.
+  - dataset: lvis
+    split: val
+    tasks:
+      lvis_region_recognition:
+        sources: [box, mask]
+        mask_threshold: 0.25
+        keep_parenthetical: false
+        template: ${protocol.template}
+        # map_global / gap / value_pool are dropped from the inherited list:
+        # they need a SigLIP2-style attention pool head or per-patch projection
+        # (see eval/lvis_clipl.yaml and eval/lvis_alphaclip.yaml).
+        baselines: [mask_inversion, crop]
+        readout_options:
+          mask_inversion: ${protocol.mask_inversion}

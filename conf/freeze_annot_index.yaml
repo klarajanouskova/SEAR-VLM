@@ -1,0 +1,26 @@
+# conf/freeze_annot_index.yaml
+# Snapshot ("freeze") the key set of a still-growing annotation store into a
+# plain-text index file — one annotation key per line — so training runs keep
+# loading exactly the same sample set while the store keeps growing. The index
+# is consumed via data.api_annotations_key_index (conf/data/base.yaml →
+# datasets/api_annotations.py).
+#
+# Run (from project root):
+#   python scripts/preprocess/freeze_annot_index.py \
+#       freeze.annotations_root='${path.data}/strap/annots/cc3m' \
+#       freeze.out_path='${path.data}/strap/indexes/cc3m_500k_seed0.frozen.txt' \
+#       freeze.sample_size=500000 freeze.sample_seed=0
+defaults:
+  - _self_
+
+freeze:
+  annotations_root: ???      # annotation tree to scan (the future api_annotations_root)
+  out_path: ???              # index file to write (one key per line, '#' header comments)
+  validate_json: true        # parse every file; malformed JSON is excluded from the index (logged)
+  require_dict: true         # with validate_json: also exclude non-dict payloads (objects_parts
+                             # schemas store dicts; flip off for classify_ow's bare strings)
+  overwrite: false           # refuse to clobber an existing index unless true
+  sample_size: null          # optional: freeze a fixed random subset instead of every valid key
+                             # (e.g. pin a still-growing store to a comparable 500k regardless of
+                             # how many more annotations land later); null = keep all valid keys
+  sample_seed: 0             # RNG seed for sample_size — must stay fixed once an index is in use

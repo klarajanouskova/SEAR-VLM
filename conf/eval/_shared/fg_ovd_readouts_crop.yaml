@@ -1,0 +1,13 @@
+# @package _global_
+# FG-OVD benchmark matrix (eval/fg_ovd) with the pixel-crop readout only, on GT
+# boxes. Used by eval/fg_ovd_crop and eval/fg_ovd_eva02.
+benchmarks:
+  - dataset: fg_ovd
+    tracks: ${protocol.tracks}
+    min_negatives: ${protocol.min_negatives}
+    tasks:
+      fg_ovd_ranking:
+        sources: [box]
+        mask_threshold: 0.25
+        template: ${protocol.template}
+        readouts: [crop]

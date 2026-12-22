@@ -1,0 +1,47 @@
+# @package _global_
+# Region recognition through the task runner (scripts/eval/run.py) with a
+# PREDICTED region source. Parent of the headline eval/sear_region config.
+#
+# Extends eval/run.yaml with what `task=region_recognition` needs to resolve a
+# predicted region_source (SAM3 / OWLv2 detections instead of GT geometry): the
+# SAM3 and OWLv2-grounding localizer ids and the detector-prediction store
+# switch. One run evaluates one model; the per-image prediction store
+# (predictions.jsonl, evaluation/predictions.py) is written next to
+# results.json. A matrix over region sources, models or WiSE-FT alphas is one
+# run.py invocation per cell.
+#
+# Run (GPU), e.g. the base column with SAM3 own-box rescoring on SACo-Gold:
+#   python scripts/eval/run.py --config-name eval/run_region_rescoring \
+#       task=region_recognition 'datasets_filter=[saco_gold]' \
+#       datasets.saco_gold.tasks.region_recognition.region_source=sam3_vocab_box \
+#       out_subdir=region_rescoring/sam3_vocab_box \
+#       model.kind=backbone model.backbone=siglip2_large_384 model.label='base_SigLIP2-L'
+defaults:
+  - run
+  - _self_
+
+# Reference backbone: SigLIP2-L @384 (the base column, and the base half of
+# every WiSE-FT interpolation). Override `model.*` to evaluate a checkpoint.
+model:
+  backbone: siglip2_large_384
+
+# Read detector predictions from a threshold-validated prediction store
+# (${path.predictions}/localization) instead of re-running SAM3/OWLv2 live; see
+# the threshold contract in conf/eval/dataset/*.yaml. The store is optional, but
+# when this is true a missing or empty store fails fast. Without a store, run
+# with use_prediction_store=false to run the localizer online
+# (eval/sear_region does this by default).
+use_prediction_store: true
+
+# SAM3 / OWLv2-grounding localizer handles (evaluation/dense/localizers.py). Only
+# LOADED when a predicted region_source is actually requested (region_source !=
+# gt); a gt run never touches them. Same ids as eval/dense_bench, so the
+# prediction-store keys line up.
+encoders:
+  sam3:
+    model_id: facebook/sam3
+    hf_token: null
+  owlv2_grounding:
+    model_id: google/owlv2-base-patch16-ensemble
+    objectness_top_k: 80
+    nms_iou: 0.5

@@ -1,0 +1,5 @@
+# @package _group_
+# Zero-shot single-label classification: logits over the class-prompt bank.
+# Composed under tasks_cfg.classification (metric defaults for the task).
+metrics:
+  - {name: accuracy, ks: [1, 5]}         # top1 / top5 (torchmetrics MulticlassAccuracy)

@@ -1,0 +1,55 @@
+# @package _global_
+# FG-OVD fine-grained caption ranking (8 tracks, hard attribute negatives) for
+# the paper's MODEL-NATIVE region readout column: Alpha-CLIP-L/14@336, which
+# receives the region through its ALPHA CHANNEL before the ViT runs. Everything
+# except the encoder columns and the `readouts` list is inherited verbatim from
+# eval/fg_ovd, so the protocol is the shipped one.
+#
+# Two columns, because `alpha` and its control live on DIFFERENT MODELS — that
+# is the whole point of this readout. Alpha-CLIP is not a readout of CLIP; it is
+# a separately trained backbone whose adapter implements NO patch-bag region
+# path at all (models.finetune_adapter.AlphaCLIPFinetuneAdapter leaves
+# pool_regions_from_tokens at its fail-fast default), so it can only ever
+# contribute the `alpha` row. The control it has to be measured against —
+# `region_pool` on the ordinary frozen CLIP-L-336 — therefore needs its own
+# column:
+#
+#   AlphaCLIP-L-336 :: alpha         the method under test
+#   base_CLIP-L-336 :: region_pool   the control, same imagery, same regions,
+#                                    same text pipeline, same candidate sets
+#
+# `readouts:` below promises BOTH names. evaluation.dense.config
+# .check_encoder_readout_support crosses that promise with
+# region_embedders.supports() the moment the columns exist (before the first
+# dataset load) and skips the pairings a column cannot serve, with an INFO line:
+# `alpha` is dropped from the CLIP column (no alpha channel) and `region_pool`
+# from the Alpha-CLIP column (no adapter region path). Neither is fatal, because
+# each readout still has one capable column — which is exactly the "some columns
+# can serve it" case the guard's policy admits. A readout NO column could serve
+# would raise here instead, and rightly so.
+#
+# `crop` is not requested here. The FG-OVD crop control has its own config
+# (conf/eval/fg_ovd_crop.yaml), so it is computed once and not repeated per
+# method.
+#
+# Run (full protocol, one benchmark entry per shard):
+#   python scripts/eval/dense_bench.py --config-name eval/fg_ovd_alphaclip \
+#       models.device=cuda limit=-1
+defaults:
+  - fg_ovd
+  - _shared/fg_ovd_readouts_alpha
+  - _shared/encoders_alphaclip_l_clip_l
+  - _self_
+
+out_subdir: fg_ovd_alphaclip
+
+# Explicit -1 (all images/track), matching eval/fg_ovd_clipl.yaml and
+# the SigLIP2-L FG-OVD run, so this column's number is directly comparable
+# to the base/finetuned columns already in the paper table.
+limit: -1
+
+# OFF, and stated rather than inherited. The two columns here are different
+# MODELS (Alpha-CLIP's vendored OpenAI tower vs HF CLIP-L-336), so the gate in
+# evaluation/dense/trunk_sharing.py could never find them trunk-equivalent;
+# leaving it on would only cost the probe forward it does to prove that.
+share_trunk: false

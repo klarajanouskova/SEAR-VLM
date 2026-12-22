@@ -1,0 +1,44 @@
+# @package _global_
+defaults:
+- paper_eval_unified_report
+- _self_
+report:
+  format: tsv
+  out_subdir: aaai_tables
+  title: SEAR-VLM benchmark results
+  heading: SEAR-VLM benchmark results
+  notes_key: aaai_tables_notes
+  narrative: null
+  extra_results_roots: []
+  extra_crop_roots: []
+  macro_json: aaai_eval_region/macro_combined.json
+  strict_meta: false
+  imagenet_s_json:
+  - imagenet_s_paper_all/metrics.json
+  - aaai_imagenet_s/metrics.json
+  - aaai_imagenet_s_*/metrics.json
+  bench_include:
+  - refexp_*
+  - lvis_*
+  - fg_ovd_*
+  - ovseg_*
+  - aaai_*
+  extra_bench_roots: []
+  extra_bench_include:
+  - aaai_*clip_large*
+  - aaai_*dino_large*
+  - aaai_*qwen_dino*
+  - aaai_*eva02*
+  - '*alphaclip_b16*'
+  - lvis_clip_b16_crop
+  model_include:
+  - base_SigLIP2-L*
+  - base_CLIP-L-336*
+  - base_AlphaCLIP-L-336*
+  - base_DINOv3txt-L*
+  - base_SigLIP2-B*
+  - aaai_*
+  - base_AlphaCLIP-B-16*
+  - base_CLIP-B-16*
+  - base_EVA02-B-16*
+  model_exclude: []

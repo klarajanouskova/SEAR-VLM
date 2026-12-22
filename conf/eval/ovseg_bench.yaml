@@ -1,0 +1,69 @@
+# @package _global_
+# Open-vocab segmentation suites — Protocols B + C (evaluation/dense/ovseg/).
+#
+#   Protocol B  seg_gtmask_retrieval  GT-mask class retrieval (MaskInversion) —
+#               COCO-Stuff-171 + COCO-Object-81; the embedding-quality smoke
+#               test that runs BEFORE Protocol A (conf/eval/ovseg_regions_bench.yaml).
+#   Protocol C  patchtext_seg         patch-text argmax zero-shot semantic seg
+#               (TCL convention) — motivation evidence for the TIPSv2 SigLIP2
+#               inverse-scaling table (base vs so400m below).
+# Data prerequisites: see docs/datasets.md and the Data section of docs/evaluation.md.
+#
+# Run (CPU smoke, 2 images/benchmark):
+#   python scripts/eval/dense_bench.py --config-name eval/ovseg_bench \
+#       limit=2 viz_examples=1
+# GPU (full val splits):
+#   python scripts/eval/dense_bench.py --config-name eval/ovseg_bench \
+#       models.device=cuda limit=-1
+# Sliding-window Protocol C (TIPSv2 comparability):
+#   python scripts/eval/dense_bench.py --config-name eval/ovseg_bench \
+#       models.device=cuda limit=-1 benchmarks.0.tasks.patchtext_seg.sliding_window=true
+defaults:
+  - dense_bench
+  - _self_
+
+out_subdir: ovseg_bench
+limit: 10                       # images per benchmark (-1 = all); GPU runs pass limit=-1
+viz_examples: 4
+# Per-image results for every scored unit (see the knob's doc in dense_bench.yaml
+# and evaluation/dense/predictions_sink.py). ON for this bench: these runs are
+# expensive and their per-unit breakdowns are what the paper analysis needs.
+save_predictions: true
+
+# --------------------------------------------------------------------------- #
+# Task options (fail-fast — every knob explicit):
+#   seg_gtmask_retrieval  mask_threshold: min patch-coverage fraction for the
+#                         GT-class mask → patch bag (0 = any positive overlap)
+#   patchtext_seg         sliding_window: aspect-preserving half-stride windows
+#                         instead of one warped forward · prob_thd: background
+#                         reassignment (only for background benchmarks; 0 = off)
+# --------------------------------------------------------------------------- #
+benchmarks:
+  - dataset: semseg
+    name: cocostuff
+    split: val                  # 5000 images (derived COCO-Stuff-171 maps)
+    tasks:
+      seg_gtmask_retrieval: {mask_threshold: 0.25}
+      patchtext_seg:        {sliding_window: false, prob_thd: 0.0}
+  - dataset: semseg
+    name: coco_object
+    split: val                  # 5000 images (derived COCO-Object-81 maps)
+    tasks:
+      seg_gtmask_retrieval: {mask_threshold: 0.25}
+      patchtext_seg:        {sliding_window: false, prob_thd: 0.5}
+
+# Model-size axis for the Protocol C inverse-scaling table; every encoder also
+# provides the MAP-head region_pool that Protocol B consumes.
+encoders:
+  base:
+    - {backbone: siglip2_base_384, label: "base SigLIP2-B @384"}
+    - {backbone: siglip2-so400m,   label: "base SigLIP2-So400m"}
+  # Finetuned region-pool checkpoints join Protocol B via the shared encoder
+  # loader — same entry shape as conf/eval/dense_bench.yaml, e.g.:
+  #   finetuned:
+  #     - label: "S1 Qwen large (HN)"
+  #       config_name: finetune/aaai_s1_qwen_large_hn
+  #       ckpt_dir: ${path.ckpt}/finetune/aaai/aaai_s1_qwen_large_hn
+  #       ckpt_subdir: last
+  #       overrides: []
+  finetuned: []

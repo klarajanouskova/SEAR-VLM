@@ -1,0 +1,42 @@
+# @package _global_
+# MaskCLIP value pooling on frozen CLIP-L/336 — the ovseg (Protocol B) shards.
+#
+# The `ovseg:coco_stuff_171_val` and `ovseg:coco_object_81_val` cells of the
+# `base_CLIP-L-336::MaskCLIP value pooling` row. These are the two cells the
+# readout has the strongest claim to of any in the table: MaskCLIP / CLIPSelf
+# introduced the value pathway FOR open-vocabulary segmentation, and this is the
+# only open-vocab segmentation benchmark in the grid — yet they were blank,
+# because `value_pool` was not a declarable readout of `seg_gtmask_retrieval`
+# until it joined evaluation/dense/config.py::READOUT_AXIS and the dispatch in
+# evaluation/dense/ovseg/retrieval.py.
+#
+# See eval/refexp_clipl_valuepool.yaml's header for what the readout is and why
+# only the base column runs. Protocol (both splits, mask_threshold, limit) is
+# copied from eval/ovseg_gt_clipl.yaml, so this row is the same eval as the
+# region_pool / crop / MaskInversion rows it will sit beside.
+#
+# COST: cheap. Protocol B emits one region per (image, present class) — ~80k
+# regions over the two 5,000-image splits — and value pooling reads the CACHED
+# tokens (~0.06 ms/region, vs 123-135 ms/region for MaskInversion), so the bill
+# is essentially the 10,000 trunk forwards. A short job is ample.
+#
+# Run:
+#   python scripts/eval/dense_bench.py \
+#       --config-name eval/ovseg_gt_clipl_valuepool
+defaults:
+  - ovseg_bench
+  - _shared/encoders_clip_l
+  - _self_
+
+out_subdir: ovseg_gt_clipl_valuepool
+share_trunk: true
+limit: -1
+
+benchmarks:
+  - dataset: semseg
+    name: cocostuff
+    split: val                  # 5000 images (derived COCO-Stuff-171 maps)
+    tasks:
+      seg_gtmask_retrieval: &gtmask {mask_threshold: 0.25, readouts: [value_pool]}
+  # 5000 images (derived COCO-Object-81 maps)
+  - {dataset: semseg, name: coco_object, split: val, tasks: {seg_gtmask_retrieval: *gtmask}}

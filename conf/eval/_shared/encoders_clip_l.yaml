@@ -1,0 +1,12 @@
+# @package _global_
+# One encoder column: frozen CLIP-L/14@336.
+#
+# The label is the paper table's model key for this backbone: every config that
+# selects this file lands its cells on the same `base_CLIP-L-336` row, so the
+# shared region_pool / crop controls line up across benchmarks. Do not relabel.
+# SEAR-CLIP rows come from the eval/aaai_* configs with
+# `eval/aaai_ckpt@aaai_ckpt=aaai_s1_qwen_clip_hn`.
+encoders:
+  base:
+    - {backbone: clip_large_336, label: "base_CLIP-L-336"}
+  finetuned: []

@@ -1,0 +1,72 @@
+# @package _global_
+# EVA02-CLIP-B/16 · CROP on the REGION GRID — the coco_instances / vg /
+# saco_wiki_common_a / saco_crowded_a / imagenet_a / objectnet columns of the
+# paper table. Companion configs on the dense_bench driver:
+# ovseg_gt_eva02 / lvis_eva02 / fg_ovd_eva02.
+#
+# WHY THIS EXISTS. The table carries `base_EVA02-B-16`, the baseline of
+# SEAR-EVA-CLIP, at
+# MAP-head pooling (`scripts/eval/run.py --config-name eval/sear_region
+# model.kind=backbone model.backbone=eva02_clip_base_16_224
+# model.label=base_EVA02-B-16`) but its `crop` row was blank on every
+# region-grid column while its B/16 siblings (`base_CLIP-B-16 · crop`,
+# `base_AlphaCLIP-B-16 · crop`) carry them. Crop
+# is the readout that answers "does the mask mechanism beat just cutting the box
+# out?", so a blank there is a missing floor, not a missing nicety.
+#
+# Everything except `models_eval`, `methods` and `datasets_filter` is inherited
+# from eval/alphaclip_region, so the geometry, the prompt template, the SAM3
+# region_source contracts and the per-dataset limits are the shipped ones and
+# these cells land on exactly the columns the sibling B/16 rows occupy.
+#
+# WHY THIS DRIVER AND NOT dense_bench — same argument as conf/eval/
+# alphaclip_b16_region.yaml: the region-grid columns are produced by
+# scripts/eval/alphaclip_region.py, whose `models_eval` is a plain
+# {backbone, alpha} map and whose `crop` row calls only `adapter.image_features`
+# and `adapter.encode_class_prompts`. models/eva02clip.py implements both (and
+# nothing else — see its header for why the region-pooling path is deliberately
+# left unimplemented on this backbone).
+#
+# ONE ROW. No control rows are re-run here: every column below already carries
+# `base_CLIP-B-16 · crop` and the Alpha-CLIP rows from
+# eval/alphaclip_b16_native_region_grid, and the driver loads only the
+# backbones the requested rows reference, so this shard keeps one B/16 tower on
+# the GPU and pays one pass over the regions.
+#
+# GEOMETRY NOTE. `resize_mode: squash` is inherited. That is the shard's
+# protocol (the alpha rows need image/mask pixel alignment), NOT open_clip's
+# released preprocessing for this checkpoint (shortest-resize + centre crop) —
+# but it IS what every neighbouring crop cell in these columns was measured
+# under, which is the comparison the columns exist for.
+#
+#   python scripts/eval/alphaclip_region.py \
+#       --config-name eval/eva02_region models.device=cuda
+defaults:
+  - alphaclip_region
+  - _self_
+
+# `models_eval` is a DICT, so OmegaConf merges rather than replaces it — the
+# parent's L/336 entries survive unless they are nulled out here. The driver
+# only loads backbones some requested row references, so they would never reach
+# the GPU either way, but leaving two live-looking entries in a one-row shard is
+# a trap for the next edit.
+models_eval:
+  alphaclip: null
+  clip: null
+  eva02: {backbone: eva02_b16, alpha: false}
+
+# Restated in full — `methods` is a LIST, so OmegaConf replaces it wholesale.
+methods:
+  - {name: crop, kind: crop, model: eva02}
+
+# The six grid columns this config runs. Dropped from the inherited list:
+#   imagenet_s        — the ImageNet-S columns never attach to a `::readout` row
+#                       (structural); ImageNet-S is evaluated by eval/imagenet_s*
+#   visual_genome_box — the `vg_box` column, not one this row reports
+#   saco_metaclip     — the checkpoint-selection domain; it has no table column
+#                       and is excluded from the `saco_mean_a` aggregate
+datasets_filter: [coco, visual_genome, saco_wiki_common, saco_crowded, imagenet_a, objectnet]
+
+run_tag: eva02_crop_region
+out_subdir: eva02_crop_region
+out_name: eva02_crop_region.json

@@ -1,0 +1,43 @@
+# @package _global_
+defaults:
+- _self_
+hydra:
+  job_logging:
+    handlers:
+      console:
+        stream: ext://sys.stderr
+report:
+  format: html
+  out_subdir: paper_eval_region
+  filename: table.html
+  title: SEAR-VLM benchmark results
+  heading: SEAR-VLM benchmark results
+  notes_key: paper_eval_unified_notes
+  narrative: null
+  model_include: []
+  model_exclude: []
+  results_root: paper_eval_region
+  crop_root: paper_eval_crop
+  extra_results_roots: []
+  value_pool_root: paper_eval_value_pool
+  retrieval_root: null
+  imagenet_s_json: imagenet_s_paper_all/metrics.json
+  macro_json: null
+  joint_segmentation_json:
+  - ovseg_joint/results/aaai_s1_qwen_large_hn_vs_base_1tmpl/metrics.json
+  - ovseg_joint/results/aaai_s1_qwen_large_loraall_hn_vs_base_1tmpl/metrics.json
+  bench_root: null
+  bench_include:
+  - refexp_*
+  - lvis_*
+  - fg_ovd_*
+  - ovseg_*
+  bench_exclude:
+  - '*smoke*'
+  - '*_cpu*'
+  - '*contamination*'
+  bench_secondary:
+  - '*alphaclip*'
+  - '*maskinv*'
+  - '*textregion*'
+  strict_meta: true

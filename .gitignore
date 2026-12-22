@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv*/
+*.egg-info/
+.env
+.env.*
+/data/
+/checkpoints/
+/outputs/
+/multirun/
+/reports
+/logs/
+/wandb/
+/conf/path/site.yaml

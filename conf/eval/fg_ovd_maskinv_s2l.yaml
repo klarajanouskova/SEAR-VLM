@@ -1,0 +1,58 @@
+# @package _global_
+# FG-OVD fine-grained caption ranking (8 tracks, hard attribute negatives) for the
+# SigLIP2-L MaskInversion column. Everything except the `readouts` list, the
+# hyperparameters (conf/eval/_shared/maskinv_s2l_protocol.yaml) and the encoder is inherited verbatim from eval/fg_ovd, so
+# the protocol is the shipped one.
+#
+# The SigLIP2-L twin of conf/eval/fg_ovd_maskinv.yaml — see that file for the
+# full per-knob protocol rationale (especially the unpublished-lr caveat, which
+# applies identically here), and eval/maskinversion_region_s2l.yaml for why a
+# SigLIP2 column is worth running.
+#
+# This is the FINE-GRAINED ATTRIBUTE end of the benchmark selection: the tracks
+# differ only in attribute negatives (colour / material / pattern / transparency),
+# so a readout that localises the right object but blurs its attributes scores at
+# chance here while looking fine on COCO. `crop` is deliberately absent —
+# fg_ovd_ranking's readout axis does not declare it.
+#
+# COST: the cheapest of the four surface-B benchmarks (~18.5k objects x 2 sources
+# = ~37k optimisations per rung), which is why it can run as a single job on
+# one GPU.
+#
+# Run:
+#   python scripts/eval/dense_bench.py --config-name eval/fg_ovd_maskinv_s2l \
+#       models.device=cuda limit=-1 '+benchmarks_filter=[fg_ovd]'
+defaults:
+  - fg_ovd
+  - _shared/encoders_siglip2_l
+  - _shared/maskinv_s2l_protocol
+  - _self_
+
+out_subdir: fg_ovd_maskinv_s2l${protocol.anchor_tag}
+
+# Explicit -1 (all images/track), matching eval/fg_ovd_maskinv.yaml and
+# the SigLIP2-L FG-OVD run, so this column is directly comparable to the
+# CLIP-L MaskInversion and SigLIP2-L base columns already in the paper table.
+limit: -1
+
+share_trunk: false
+
+benchmarks:
+  - dataset: fg_ovd
+    tracks: ${protocol.tracks}
+    min_negatives: ${protocol.min_negatives}
+    tasks:
+      fg_ovd_ranking:
+        sources: [box, mask]
+        mask_threshold: 0.25
+        template: ${protocol.template}
+        readouts:
+          - mask_inversion            # the official recipe, ported verbatim
+          - mask_inversion_cropinit   # LET seeded from the masked crop
+          - mask_inversion_denoised   # quantile-clipped map normalisation
+          - mask_inversion_adapted    # both adaptations
+          - key_bias_pool             # the key-side rung (SigLIP2 MAP head only)
+          - region_pool               # the control this column is read against
+        readout_options:
+          mask_inversion: ${protocol.mask_inversion}
+          key_bias_pool: ${protocol.key_bias_pool}

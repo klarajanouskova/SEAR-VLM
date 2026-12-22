@@ -1,0 +1,24 @@
+# conf/extract_wds_annotated.yaml
+# Extract the images (+ caption/meta sidecars) for every annotation key in a
+# frozen key index from a WebDataset tar store into a CC3M-style extracted
+# tree: <out_root>/<stem[:5]>/<stem>.{jpg,txt,json}. Written for the
+# qwen3.6-35b CC3M annotations, which were generated from the cc3m-wds tars —
+# a DIFFERENT img2dataset download than cc3m/images/train, with an
+# incompatible stem→image mapping (same stem, different image!), so the qwen
+# images must live in their own tree and must NEVER be merged into
+# cc3m/images/train (that keying belongs to the gpt-5.4 annots).
+#
+# Run (from project root):
+#   python scripts/preprocess/extract_wds_annotated.py               # full
+#   python scripts/preprocess/extract_wds_annotated.py extract.limit=50   # smoke
+defaults:
+  - _self_
+
+extract:
+  key_index: '${path.data}/strap/indexes/cc3m_qwen_aaai_1m.frozen.txt'
+  wds_dir: '${path.data}/cc3m-wds'
+  tar_glob: 'cc3m-train-*.tar'
+  out_root: '${path.data}/cc3m-wds-extracted/train'   # files land at <out_root>/<stem[:5]>/
+  suffixes: ['.jpg', '.txt', '.json']                 # tar members to extract per stem
+  overwrite: false            # skip stems whose .jpg already exists (resume)
+  limit: -1                   # cap number of stems for a smoke test; -1 = all

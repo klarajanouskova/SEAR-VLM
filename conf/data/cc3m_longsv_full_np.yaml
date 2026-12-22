@@ -1,0 +1,14 @@
+defaults:
+  - cc3m_qwen
+
+# Full-coverage grounded-concept annotations for CC3M (long-caption OWLv2
+# grounding), with a `noun_phrase` field per object — the field random_form's
+# pipeline-B "attrs+noun" caption uses. Stores without noun_phrase must NOT be
+# used here.
+#
+# Keyed by the union key index (long-caption keys ∪ the 1M Qwen frozen index).
+# Keys without a long-caption grounding are empty-objects records — they stay
+# in the dataset (keeping length/order, and thus the val.split_seed hold-out,
+# identical across stores built on the same index) but contribute no regions.
+api_annotations_root: ${path.data}/grounded_concepts/cc3m/annots
+api_annotations_key_index: ${path.data}/grounded_concepts/cc3m/cc3m_union_qwen1m_longsv_20260718.frozen.txt

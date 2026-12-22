@@ -1,0 +1,17 @@
+# @package _global_
+# Protocol B (seg_gtmask_retrieval) of eval/ovseg_bench with the alpha-channel
+# readout and the crop control. Used by eval/ovseg_gt_alphaclip and
+# eval/ovseg_gt_alphaclip_b16.
+benchmarks:
+  - dataset: semseg
+    name: cocostuff
+    split: val
+    tasks:
+      seg_gtmask_retrieval: &gtmask
+        mask_threshold: 0.25
+        readouts: [alpha, crop]
+        readout_options:
+          # Memory/throughput knob: the alpha path is one independent ViT
+          # forward per region, so the batch size cannot move a number.
+          alpha_batch_size: 16
+  - {dataset: semseg, name: coco_object, split: val, tasks: {seg_gtmask_retrieval: *gtmask}}

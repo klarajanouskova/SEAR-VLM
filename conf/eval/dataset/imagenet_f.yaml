@@ -1,0 +1,14 @@
+# @package datasets.imagenet_f
+defaults:
+  - /data@data: imagenet_f
+  - _self_
+# ImageNet-F (FreeGrainLearning): 505-class, 3-level (basic/subord/fine) subset
+# of ImageNet-1k val. Images reused from the sibling ImageNet folder; the
+# imagenet-F-val.txt split list is NOT bundled — place it at
+# <path.data>/ImageNetF/ (see datasets/imagenet/imagenet_f.py).
+# Loader comes from conf/data/imagenet_f.yaml.
+split: val
+prompt_template: "This is a photo of {c}."
+tasks:
+  hierarchy:
+    classname_lemma: first    # first WordNet lemma per class name | full string

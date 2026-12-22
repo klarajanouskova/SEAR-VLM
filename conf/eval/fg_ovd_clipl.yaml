@@ -1,0 +1,25 @@
+# @package _global_
+# FG-OVD fine-grained caption ranking (8 tracks, hard attribute negatives)
+# for the frozen CLIP-L-336 backbone. Everything except the encoder column is
+# inherited verbatim from eval/fg_ovd, so the protocol is the shipped one.
+#
+# One column: base_CLIP-L-336, the frozen off-the-shelf backbone. The SEAR-CLIP
+# rows come from eval/aaai_fg_ovd with `eval/aaai_ckpt@aaai_ckpt=<run>` (e.g.
+# aaai_s1_qwen_clip_hn). `share_trunk: true` is kept for parity with the other
+# shards; with a single column it has no effect.
+#
+# Run (full protocol, one benchmark entry per shard):
+#   python scripts/eval/dense_bench.py --config-name eval/fg_ovd_clipl \
+#       models.device=cuda limit=-1
+defaults:
+  - fg_ovd
+  - _shared/encoders_clip_l
+  - _self_
+
+out_subdir: fg_ovd_clipl
+share_trunk: true
+
+# Explicit -1 (all images/track). fg_ovd.yaml already defaults to -1, but this
+# is stated explicitly per the fail-fast config principle and to match the
+# SigLIP2 pair's actual run value directly for a comparable number.
+limit: -1

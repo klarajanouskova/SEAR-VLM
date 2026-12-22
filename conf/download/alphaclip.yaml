@@ -1,0 +1,6 @@
+# @package _global_
+# Config for scripts/download/alphaclip_ckpt.py — fetch a released Alpha-CLIP
+# full-finetune checkpoint into <path.ckpt>/alphaclip/.
+#   python scripts/download/alphaclip_ckpt.py variant=l14_336
+variant: l14_336        # AlphaCLIP._VARIANTS key (l14_336 | l14)
+force: false            # re-download even if the file already exists

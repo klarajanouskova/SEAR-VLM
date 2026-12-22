@@ -1,0 +1,57 @@
+# @package _global_
+# GT-mask open-vocab segmentation retrieval (Protocol B, seg_gtmask_retrieval)
+# for the paper's MODEL-NATIVE region readout column: Alpha-CLIP-L/14@336,
+# which receives the region through its ALPHA CHANNEL before the ViT runs.
+# These were the last two blank cells of the `base_AlphaCLIP-L-336::alpha
+# channel` row.
+#
+# Protocol B had no readout axis (see eval/ovseg_gt_crop.yaml's header), and
+# its capability predicate was `_has("region_pool")` — which an Alpha-CLIP
+# column passes by having the METHOD while implementing no patch-bag path at
+# all, so it would have been admitted and then failed at the first forward.
+# Both are fixed in evaluation/dense/{ovseg/retrieval,config}.py; the task now
+# uses the same `_can_region_readout` predicate as the other three
+# readout-axis tasks.
+#
+# TWO readouts, both on the SAME weights:
+#   alpha   the method under test — region as a soft mask on the alpha channel
+#   crop    within-model control — same weights, region as a pixel crop
+# `region_pool` is deliberately absent: the Alpha-CLIP adapter cannot serve it
+# (no patch-bag region path), and the cross-model region_pool control is
+# already in the table from the SigLIP2-L ovseg_gt run.
+#
+# The regions here are per-class UNION masks derived from the semantic label
+# map, not instances — so `alpha` receives a genuine soft mask and `crop` cuts
+# that mask's tight bounding box. That is the same construction Protocol B has
+# always used for its query regions (see the module docstring's documented
+# deviation from MaskInversion); the readout axis only changes what is done
+# with it.
+#
+# LIMIT: -1 for the same reason as eval/ovseg_gt_crop.yaml — the published
+# region_pool cells in these columns are over the FULL 5,000-image split per
+# entry, and a subset row would silently mean something else in the same column.
+#
+# Run:
+#   python scripts/eval/dense_bench.py --config-name eval/ovseg_gt_alphaclip \
+#       models.device=cuda limit=-1
+defaults:
+  - ovseg_bench
+  - _shared/ovseg_gt_readouts_alpha
+  - _self_
+
+out_subdir: ovseg_gt_alphaclip
+limit: -1                 # full 5,000-image split per entry — see LIMIT above
+
+# OFF, and stated rather than inherited: one model, nothing to share (and its
+# vendored OpenAI tower is not trunk-equivalent to anything else here anyway).
+share_trunk: false
+
+encoders:
+  base:
+    # Vendored Alpha-CLIP L/14@336 — the same backbone the standalone driver
+    # evaluates in conf/eval/alphaclip_region.yaml. The label carries NO `base_`
+    # prefix, matching eval/lvis_alphaclip.yaml: the unified report's
+    # MODEL_ALIASES maps `AlphaCLIP-L-336` -> `base_AlphaCLIP-L-336`, so this is
+    # the spelling that lands on the existing row.
+    - {backbone: alphaclip_l14_336, label: "AlphaCLIP-L-336"}
+  finetuned: []

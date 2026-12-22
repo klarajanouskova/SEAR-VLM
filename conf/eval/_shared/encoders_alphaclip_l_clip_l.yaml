@@ -1,0 +1,14 @@
+# @package _global_
+# Two encoder columns: Alpha-CLIP-L/14@336 and its ordinary-CLIP control.
+encoders:
+  base:
+    # The `alpha` column: vendored Alpha-CLIP L/14@336, the same backbone the
+    # standalone driver evaluates in conf/eval/alphaclip_region.yaml
+    # (evaluation/dense/region_embedders.py imports that driver's geometry
+    # builders, so a region embedded here is bit-identical to one embedded
+    # there).
+    - {backbone: alphaclip_l14_336, label: "AlphaCLIP-L-336"}
+    # The control column. Same label as the paper table's frozen CLIP-L row
+    # (eval/_shared/encoders_clip_l.yaml) so the tables line up on it.
+    - {backbone: clip_large_336, label: "base_CLIP-L-336"}
+  finetuned: []

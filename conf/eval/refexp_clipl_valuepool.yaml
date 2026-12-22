@@ -1,0 +1,63 @@
+# @package _global_
+# MaskCLIP value pooling on frozen CLIP-L/336 — the refexp shards.
+#
+# Fills the four refexp cells of the `base_CLIP-L-336::MaskCLIP value pooling`
+# row (RefCOCO / RefCOCO+ / RefCOCOg val, PhraseCut test), which were blank not
+# because the runs failed but because `value_pool` was not a DECLARABLE readout
+# of `refexp_rec` / `refexp_mask_cls` until it was added to
+# evaluation/dense/config.py::READOUT_AXIS and dispatched in
+# evaluation/dense/refexp/readouts.py. Companion to eval/lvis_clipl_valuepool
+# (LVIS) and the CLIP-L value-pool region-grid run.
+#
+# WHAT THE READOUT IS — MaskCLIP-zhou / CLIPSelf's `forward_without_attn`: the
+# last vision block with the self-attention MIXING discarded, so each token
+# passes the block's value+output projections alone, L2-normalised per token,
+# then plain-meaned over the region's patch bag (Encoder.value_region_pool).
+# Same bags, same candidate sets and same text pipeline as the `region_pool` row
+# next to it, so the pair isolates the pooling and nothing else.
+#
+# PREFIX SAFETY. CLIP's sequence is [CLS, patch_0..patch_{N-1}] and bag indices
+# are 0-based over the PATCH grid. This path pools through
+# `Encoder.value_region_pool` -> `adapter.value_pool_regions_from_tokens`, which
+# calls `_split_prefix` BEFORE projecting, so the CLS row is removed and the
+# indices line up — the same reason the region_recognition task was always safe
+# while the LVIS / ImageNet-S paths needed the prefix fix first.
+#
+# BASE COLUMN ONLY, matching the region-grid value-pool run: this row
+# is a READOUT of the released checkpoint, exactly like the MaskInversion /
+# TextRegion / Alpha-CLIP rows beside it. The finetuned columns are a separate
+# question and are deliberately not re-run here.
+#
+# Run (one shard per dataset):
+#   python scripts/eval/dense_bench.py \
+#       --config-name eval/refexp_clipl_valuepool \
+#       '+benchmarks_filter=[refcoco]' out_subdir=refexp_clipl_valuepool_refcoco
+defaults:
+  - refexp_bench
+  - _shared/encoders_clip_l
+  - _self_
+
+out_subdir: refexp_clipl_valuepool
+# One column, so there is no trunk to share; left at the sibling configs' `true`
+# so the gate in evaluation/dense/trunk_sharing.py still logs its decision.
+share_trunk: true
+limit: -1
+
+# The same nine entries as eval/refexp_clipl.yaml (each task block written once
+# and aliased), `readouts` swapped for the one row this config exists to produce. `crop` and `region_pool` are NOT repeated:
+# both are already published on this column from eval/refexp_clipl.yaml, and a
+# second copy would only invite two spellings of one number into the table.
+benchmarks:
+  - dataset: refcoco
+    split: val
+    tasks:
+      refexp_rec: &rec {candidate_sources: [gt, mattnet], readouts: [value_pool], iou_thr: 0.5, min_overlap: 0.0}
+      refexp_mask_cls: &mask_cls {readouts: [value_pool], mask_threshold: 0.25}
+  - {dataset: refcoco, split: testA, tasks: {refexp_rec: *rec}}
+  - {dataset: refcoco, split: testB, tasks: {refexp_rec: *rec}}
+  - {dataset: refcoco+, split: val, tasks: {refexp_rec: *rec, refexp_mask_cls: *mask_cls}}
+  - {dataset: refcoco+, split: testA, tasks: {refexp_rec: *rec}}
+  - {dataset: refcoco+, split: testB, tasks: {refexp_rec: *rec}}
+  - {dataset: refcocog, split: val, tasks: {refexp_rec: *rec}}
+  - {dataset: refcocog, split: test, tasks: {refexp_rec: *rec}}
+  - {dataset: phrasecut, split: test, tasks: {refexp_mask_cls: *mask_cls}}

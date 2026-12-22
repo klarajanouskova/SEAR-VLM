@@ -1,0 +1,17 @@
+# @package _global_
+# One encoder column: the stage-2 STRAP run on SigLIP2-B/16@384 (pooling head,
+# no hard negatives), warm-started from aaai_s1_base, at its best/ checkpoint
+# (selected on val/dev/mean). The column is rebuilt from the training recipe
+# named in `config_name`, so the strict model.safetensors load matches key for
+# key.
+#
+# The warm start is a training-time setting (resume_mode=weights). Evaluation
+# only rebuilds the model and adapter, so no resume override is given here.
+encoders:
+  base: []
+  finetuned:
+    - label: aaai_s2_base_nohn
+      config_name: finetune/aaai_s2_base_nohn
+      ckpt_dir: ${path.ckpt}/finetune/aaai/aaai_s2_base_nohn
+      ckpt_subdir: best
+      overrides: []

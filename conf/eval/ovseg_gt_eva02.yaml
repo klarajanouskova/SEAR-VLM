@@ -1,0 +1,34 @@
+# @package _global_
+# GT-mask open-vocab segmentation retrieval (Protocol B, seg_gtmask_retrieval)
+# for `base_EVA02-B-16 · crop`: the two ovseg columns of that row, which
+# `base_CLIP-B-16 · crop` and `base_AlphaCLIP-B-16 · crop` also carry.
+#
+# Structurally conf/eval/ovseg_gt_crop.yaml with one different encoder: same
+# `readouts: [crop]`, same mask_threshold, same two entries. See that file's
+# header for why Protocol B grew a readout axis in the first place.
+#
+# LIMIT: -1, pinned here rather than inherited (the parent eval/ovseg_bench
+# defaults to a 10-image smoke run): every published cell in these columns was
+# run at -1 (42,480 / 14,631 regions). A row measured on a 1,500-image subset would sit in the same
+# column as a full-split row and silently mean something else.
+#
+# `readouts: [crop]` ONLY: models/eva02clip.py deliberately implements no
+# patch-bag region path, so this backbone has no `region_pool` readout. Nothing
+# here reads the trunk tokens; only the per-region crop re-encode runs.
+#
+# Run:
+#   python scripts/eval/dense_bench.py --config-name eval/ovseg_gt_eva02 \
+#       models.device=cuda limit=-1
+defaults:
+  - ovseg_bench
+  - _shared/ovseg_gt_readouts_crop
+  - _shared/encoders_eva02_b16
+  - _self_
+
+out_subdir: ovseg_gt_eva02
+limit: -1                 # full 5,000-image split per entry — see LIMIT above
+
+# OFF and stated: one encoder, and it reads no trunk tokens anyway, so the
+# trunk-equivalence probe in evaluation/dense/trunk_sharing.py would only cost a
+# forward to prove there is nothing to share.
+share_trunk: false

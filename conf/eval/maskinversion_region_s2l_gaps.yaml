@@ -1,0 +1,62 @@
+# @package _global_
+# The SigLIP2-L MaskInversion ladder (eval/maskinversion_region_s2l) over the
+# region columns that the inherited alphaclip_region.yaml dataset block does not
+# carry: ReImageNet (hard subset) and four SACo-Gold domains (plus saco_crowded,
+# see below). Same ladder, protocol and frozen SigLIP2-L/16@384 as
+# eval/maskinversion_region_s2l; only the dataset list differs.
+#
+#   python scripts/eval/alphaclip_region.py \
+#       --config-name eval/maskinversion_region_s2l_gaps 'datasets_filter=[reimagenet]'
+#
+# The entries follow the same region-source contracts (SAM3 store variant,
+# match_iou, thresholds) as the alphaclip_region.yaml entries. Unlike
+# eval/_shared/maskinv_region_extra_datasets.yaml (the CLIP-L list) this list
+# also carries saco_crowded, which the inherited block already has: the merge
+# refuses a dataset that appears in two result files, so select with
+# datasets_filter only the datasets the parent run did not cover.
+#
+# Results land in the parent's out_subdir, so
+# scripts/eval/merge_maskinversion_region.py merges them with the parent's
+# per-dataset results. Run one dataset per job (datasets_filter): the
+# results-json update inside alphaclip_region.py is read-then-write, not atomic.
+defaults:
+  - maskinversion_region_s2l
+  - _self_
+
+out_subdir: maskinversion_region_s2l${protocol.anchor_tag}
+run_tag: maskinversion_region_s2l${protocol.anchor_tag}_gaps
+out_name: maskinversion_region_s2l${protocol.anchor_tag}_gaps.json
+predictions_kind: maskinversion_region_s2l${protocol.anchor_tag}_gaps
+
+datasets:
+  - name: reimagenet
+    limit: -1                # full hard subset (14,664 imgs / 55,161 regions)
+    bench:
+      dataset: reimagenet
+      split: test_reimagenet
+      images_root: "${path.data}/imagenet_fullres/validation"
+      exclude_crowd_boxes: false
+      min_distinct_classes: 2
+      expand_equivalents: true
+    region_source:
+      region_source: sam3_gtbox_mask
+      match_iou: 0.5
+      sam_mask_threshold: 0.5
+      sam_score_threshold: 0.5
+      sam_chunk_size: 32
+  # SACo-Gold protocol-A domains (native GT masks, per-image hard negatives).
+  - name: saco_sa1b
+    limit: -1                #   993 img /  30,306 regions
+    bench: {dataset: saco_gold, split: sa1b_a, max_negatives: "${protocol.max_negatives}"}
+  - name: saco_crowded
+    limit: -1                #  ~62 regions/img /  50,417 regions
+    bench: {dataset: saco_gold, split: crowded_a, max_negatives: "${protocol.max_negatives}"}
+  - name: saco_attributes
+    limit: -1                #  1328 img /   3,663 regions
+    bench: {dataset: saco_gold, split: attributes_a, max_negatives: "${protocol.max_negatives}"}
+  - name: saco_fg_food
+    limit: -1                #   999 img /  10,041 regions
+    bench: {dataset: saco_gold, split: fg_food_a, max_negatives: "${protocol.max_negatives}"}
+  - name: saco_fg_sports
+    limit: -1                #  1143 img /   5,075 regions
+    bench: {dataset: saco_gold, split: fg_sports_equipment_a, max_negatives: "${protocol.max_negatives}"}

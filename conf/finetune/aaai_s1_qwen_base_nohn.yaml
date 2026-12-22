@@ -1,0 +1,11 @@
+# @package _global_
+# Single-stage STRAP recipe (base-scale ablation), SigLIP2-base, no hard negatives. Cold-start twin of
+# aaai_s2_base_nohn, and the no-HN control for aaai_s1_qwen_base_hn (identical
+# except this flag). See aaai_s1_qwen.yaml for the full recipe.
+defaults:
+  - aaai_s1_qwen
+  - _self_
+models:
+  default_backbone: siglip2_base_384
+region:
+  hard_negatives: false

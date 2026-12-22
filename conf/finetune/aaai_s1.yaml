@@ -1,0 +1,119 @@
+# @package _global_
+# AAAI STAGE-1 — pooled grounded-concept pretrain (paper checkpoints).
+# DataComp re_caption_diverse (~3.03M) ∪ CC3M longSV_full_np (~2.85M) as one
+# ConcatDataset; text.source=random_form; adapter=pool_head (towers frozen,
+# MAP head full weights — NO LoRA); selection on the downstream dev probe.
+#
+# This is the SHARED stage-1 recipe. The thin variants aaai_s1_base /
+# aaai_s1_large only set models.default_backbone; aaai_s2 inherits this whole
+# recipe and swaps the two train_datasets nodes for the qwen 1M snapshots.
+defaults:
+  - base
+  - /data@train_datasets.datacomp_recapdiverse: datacomp_recapdiverse_concepts_full
+  - /data@train_datasets.cc3m_longsv: cc3m_longsv_full_np
+  - /data@eval.in1k.data: imagenet                 # backbone-drift check (val/in1k_*)
+  - /eval/dense_val@eval.dense_val: default        # DEV benchmark -> val/dev/* (drives best/)
+  - _self_
+
+run_name: ???
+project_line: aaai
+seed: 0
+epochs: 8
+evals_per_epoch: 8
+eval_at_start: true
+mixed_precision: bf16
+grad_clip: 1.0
+save_last: true
+loss_monitor: null
+monitor: val/dev/mean
+monitor_mode: max
+
+task:
+  name: region_contrastive
+
+models:
+  default_backbone: ???            # set by aaai_s1_base / aaai_s1_large
+
+adapter:
+  name: pool_head                  # freeze_except_pool_head: towers frozen, MAP head trains
+
+optim:
+  name: adamw
+  lr: 5e-4                         # single bucket — no LoRA params exist
+  weight_decay: 0.05
+  betas: [0.9, 0.999]
+  no_decay_norm_bias: true
+
+scheduler:
+  name: cosine
+  warmup_steps: 500
+
+region:
+  pool_strategy: bbox_overlap
+  min_overlap: 0.25
+  min_salience: 0.0
+  min_bbox_norm_area: 0.005
+  max_regions_per_image: 6
+  selection: random                # a random 6 per image, not the top-salience 6
+  drop_fully_occluded: true
+  include_parts: true
+  hard_negatives: false
+  max_hard_negatives_per_region: 2
+
+text:
+  template: "a photo of {basic_label}"
+  fallback: "an object"
+  max_chars: 200
+  source: random_form
+
+loss:
+  name: in_batch_siglip
+  kwargs:
+    soft_match: false
+
+data:
+  split: train
+  # 512 for BOTH base and large: a memory probe on A100-40GB measured base
+  # 512=15.1GB / large 512=20.7GB (both safe); large OOMs at 768, so 512 is its
+  # ceiling. Runs are dataloader-bound, so a larger base
+  # batch buys little throughput; matched 512 keeps the base-vs-large scaling clean.
+  batch_size: 512
+  eval_batch_size: 512
+  num_workers: 12
+  include_global: false
+  persistent_workers: false        # persistent workers can deadlock on respawn on some older kernels
+  # In-store val for the train_datasets (ConcatDataset) path. This is a training
+  # DIAGNOSTIC only (val/loss, val/i2t_top1) — best/ is selected on val/dev/mean
+  # (the dense_val downstream dev probe), NOT on this. build_train_val_sets reads
+  # cfg.data.val and requires EITHER a held-out `dataset` node OR a `source`
+  # naming one train node to carve from (a bare fraction-across-pool is rejected
+  # by split_train_val). We carve a small fixed slice (2,000 images) from the
+  # CC3M node. The `cc3m_longsv` slot
+  # holds cc3m_longsv_full_np in stage-1 and cc3m_qwen_aaai_1m in stage-2, so the
+  # diagnostic always comes from the CC3M node. The carve is seeded by cfg.seed
+  # (=0 for every AAAI run) → identical val partition across the base/large and
+  # hn/nohn pairs, keeping the s2_base_hn vs s2_base_nohn step-0 baselines
+  # directly comparable. Top-level `val:` is only read by the single-dataset
+  # path, which these configs do not use.
+  val:
+    source: cc3m_longsv
+    num_images: 2000
+
+# ImageNet-train zero-shot backbone-drift check (val/in1k_*). The region task
+# leaves in1k OFF by default (in1k_metrics default_enabled=False); the paper
+# recipes log the drift diagnostic, so enable it here.
+eval:
+  in1k:
+    enabled: true
+    split: train
+    num_images: 10000
+    prompt_template: "This is a photo of {c}."
+    classnames: openai
+    eval_batch_size: 256
+
+logging:
+  enabled: false                 # set logging.enabled=true (and logging.entity) to log to wandb
+  entity: null
+  project_name: sear-vlm
+  project: sear-vlm
+  exp: aaai

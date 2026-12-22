@@ -1,0 +1,5 @@
+# @package _global_
+# GPU-free metric recompute over the region prediction stores written by
+# scripts/eval/alphaclip_region.py.
+store_root: ${path.report}/${sear_user:}/alphaclip_region/predictions
+datasets: null      # null = every dataset dir under store_root

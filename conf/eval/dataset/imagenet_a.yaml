@@ -1,0 +1,41 @@
+# @package datasets.imagenet_a
+defaults:
+  - /data@data: imagenet
+  - _self_
+# ImageNet-A (Hendrycks et al.): a WHOLE-IMAGE classification robustness bench —
+# one label per image, NO GT boxes or masks at all. Loaded through the dense
+# instances view (instances_dataset: imagenet_a ->
+# evaluation.dense.samples.load_imagenet_robustness): each image becomes a
+# SINGLE GTInstance spanning the whole image (box_xywh_norm=(0,0,1,1),
+# mask=None), so region-pool "recognition" degenerates to plain 1000-way
+# zero-shot classification. Images resolve purely via ImageNet1k (split test_a)
+# from ${path.data} — no images_root needed. The composed `data` node
+# (ImageNet1k, split test_a) exists only so cfg.datasets.imagenet_a.data.dataset
+# is populated (the run.yaml composition invariant); the dense region path never
+# reads it — it rebuilds ImageNet1k itself from the top-level `split` below.
+# The FULL 1000-way ImageNet vocab (get_imagenet_classnames("categories")) — the
+# vocab load_imagenet_robustness returns and the detector prediction store
+# covers ("FULL 1000-way vocab"). NOT consumed by region_recognition (the loader
+# hands the vocab back directly); pinned for documentation + any future
+# vocab-consuming task.
+classnames: 'imagenet:categories'
+prompt_template: "This is a photo of {c}."
+instances_dataset: imagenet_a
+split: test_a                                # ImageNet1k's own split name for ImageNet-A
+tasks:
+  region_recognition:
+    source: box                              # whole-image GTInstance is a box (mask=None)
+    mask_threshold: 0.25
+    # ROB THRESHOLD CONTRACT (WHY it differs from SACo/COCO/ReImageNet): a
+    # predicted SAM3/OWLv2 sub-region matched against a WHOLE-IMAGE "GT box" has
+    # tiny IoU, so match_iou 0.5 would reject nearly every predicted region —
+    # hence match_iou 0.0 (accept any predicted region). Stored at SAM3
+    # score/mask 0.3/0.5 -> store variant sam3_t0.3_m0.5 (distinct from SACo/COCO/
+    # ReImageNet-hard's sam3_t0.5_m0.5). A threshold mismatch is a silent store
+    # MISS that re-runs SAM3 for hours. gt by default; the WiSE-FT rescoring
+    # sweep overrides region_source per invocation.
+    region_source: gt
+    match_iou: 0.0
+    sam_mask_threshold: 0.5
+    sam_score_threshold: 0.3
+    sam_chunk_size: 32

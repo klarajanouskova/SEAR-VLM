@@ -1,0 +1,52 @@
+# @package _global_
+# MaskInversion anchor-weight sweep on the region grid (CLIP-L/14@336).
+#
+# The anchor term (paper 4.2: `alpha * (1 - cos(LET, global))`) pulls the
+# localized embedding towards the global image embedding. The paper tunes it for
+# RefCOCO/RefCOCO+ only and uses 0 elsewhere; this config measures it on every
+# region-grid column (COCO, SACo, ImageNet-A, ObjectNet, VG, VG-box).
+#
+# Everything is inherited from eval/maskinversion_region — same datasets block,
+# same region sources, same K=10 / lr=0.1 / 448px protocol, same frozen
+# CLIP-L/14@336 — except:
+#   * the anchor weight, which is REQUIRED on the command line
+#     (`protocol.mask_inversion.alpha=<a>`); composition without it fails;
+#   * ONE row: `clip_crop` and `clip_full_image` are dropped, because neither
+#     reads the anchor and eval/maskinversion_region already measures them.
+#     merge_maskinversion_region.py compares `rows` across shards, so every
+#     shard of one sweep value has this same single row.
+#
+# Every output name gets the suffix `_a<alpha>` (always, also for alpha=0, so a
+# sweep run never overwrites the three-row paper run): run tag, report
+# directory, results json and prediction store are
+# `maskinversion_region_a<alpha>`, e.g. maskinversion_region_a2.5. The unified
+# report parses the anchor value back out of these names.
+#
+# Run from the repository root, one sweep value per invocation:
+#   python scripts/eval/alphaclip_region.py \
+#       --config-name eval/maskinversion_region_anchor \
+#       protocol.mask_inversion.alpha=1.0 'datasets_filter=[coco]'
+#   (and alpha=2.5, alpha=5.0, alpha=10.0)
+# The five datasets the inherited block does not carry are
+# eval/maskinversion_region_anchor_gaps (same override). Merge the per-dataset
+# shards; the merged file must be named outside the
+# `maskinversion_region_*.json` glob the merge reads:
+#   python scripts/eval/merge_maskinversion_region.py \
+#       --config-name eval/maskinversion_region_anchor \
+#       protocol.mask_inversion.alpha=1.0 out_name=maskinversion_a1_merged.json
+defaults:
+  - maskinversion_region
+  - _self_
+
+protocol:
+  mask_inversion:
+    # Set on the command line: protocol.mask_inversion.alpha=<a>. Left unset,
+    # it reads `required_alpha`, which is missing, and resolving any output
+    # name fails.
+    alpha: ${protocol.required_alpha}
+  required_alpha: ???
+  # No paper value here: every sweep run is suffixed.
+  anchor_tag: ${sear_anchor_tag:${protocol.mask_inversion.alpha}}
+
+methods:
+  - {name: mask_inversion, kind: mask_inversion, model: clip}

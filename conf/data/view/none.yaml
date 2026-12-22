@@ -1,0 +1,4 @@
+# @package data.view
+# No view — the data leaf is used as-is. This is the default; selecting another
+# option in the data/view group wraps the base dataset (see datasets.factory._VIEWS).
+name: null

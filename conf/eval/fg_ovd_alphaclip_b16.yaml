@@ -1,0 +1,13 @@
+# @package _global_
+# Alpha-CLIP-B/16 and ordinary CLIP-B/16 at 224px.
+# FG-OVD, all tracks: full-frame alpha readout, with crop and region pooling where the backbone serves them.
+# Compare these rows only with other B/16 rows, not with the L/336 ones.
+#   python scripts/eval/dense_bench.py --config-name eval/fg_ovd_alphaclip_b16
+defaults:
+  - fg_ovd
+  - _shared/fg_ovd_readouts_alpha
+  - _shared/encoders_alphaclip_clip_b16
+  - _self_
+out_subdir: fg_ovd_alphaclip_b16
+limit: -1
+share_trunk: false

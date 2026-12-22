@@ -1,0 +1,3 @@
+# Test dependencies. Install after requirements.txt, then run `python -m pytest -q`.
+pytest>=8
+pytest-timeout>=2.3

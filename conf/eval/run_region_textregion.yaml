@@ -1,0 +1,84 @@
+# @package _global_
+# TextRegion (Xiao et al., TMLR 2025, arXiv:2505.23769; reimplemented in
+# textregion/engine.py) GT-region recognition on the paper_eval REGION GRID,
+# run through the shared region_recognition task (scripts/eval/run.py).
+#
+# TextRegion is a READOUT, not a model of its own: it reads a region embedding
+# out of a FROZEN backbone's own pooling machinery with the pooling attention
+# replaced by the region mask. So it rides the SAME region_recognition path the
+# crop readout does (evaluation/dense/region_recognition/runner.py) — one
+# per-image (possibly tiled) forward assembles a feature grid and every region
+# is read out of it — and its results.json lands DIRECTLY in the harvest layout
+# the unified report globs (<tag>/region_recognition/<ds>/<model>/results.json),
+# carrying a `readout` field so harvest_region keys its own row. NO export step.
+#
+# Two rows per backbone, selected by the per-run `readout` override:
+#   readout=textregion         the faithful recipe — multi-resolution tiling at
+#                              scale (2016, 672) + the global-patch filter at the
+#                              official tau = 0.07 (readout_options below)
+#   readout=textregion_plain   the SAME readout, both tricks stripped: ONE
+#                              forward at the backbone's native input resolution,
+#                              protocol-matched to the learnt readout columns
+#
+# The two backbones are the frozen paper_eval base rows TextRegion reads out of:
+#   model.backbone=clip_large_336    model.label=base_CLIP-L-336
+#   model.backbone=siglip2_large_384 model.label=base_SigLIP2-L
+#
+# INHERITS conf/eval/run_region_rescoring.yaml for the predicted-region_source
+# machinery (SAM3 / OWLv2 localizer ids + the read-through detector store) that
+# reimagenet / visual_genome / imagenet_a need — a gt run (coco / saco) never
+# touches it. region_source + split are set per run exactly as the crop / base
+# sweep sets them:
+#   saco_gold, coco_instances : gt                 (native GT masks)
+#   reimagenet, visual_genome : sam3_gtbox_mask    (real GT box -> SAM3 mask)
+#   imagenet_a                : sam3_gtlabel_mask  (SAM3 text-prompt the GT label)
+#
+# Run one (dataset, backbone, variant) per invocation; distinct OUT_ROOT per
+# variant so the two rows never overwrite each other or the pooling base column:
+#
+#   # faithful, CLIP-L, COCO (gt):
+#   python scripts/eval/run.py --config-name eval/run_region_textregion \
+#       task=region_recognition 'datasets_filter=[coco_instances]' \
+#       ++datasets.coco_instances.tasks.region_recognition.readout=textregion \
+#       model.kind=backbone model.backbone=clip_large_336 model.label=base_CLIP-L-336 \
+#       out_subdir=paper_eval_textregion/coco_instances
+#
+#   # native-res, SigLIP2-L, ReImageNet (sam3_gtbox_mask):
+#   python scripts/eval/run.py --config-name eval/run_region_textregion \
+#       task=region_recognition 'datasets_filter=[reimagenet]' \
+#       ++datasets.reimagenet.tasks.region_recognition.readout=textregion_plain \
+#       ++datasets.reimagenet.tasks.region_recognition.region_source=sam3_gtbox_mask \
+#       model.kind=backbone model.backbone=siglip2_large_384 model.label=base_SigLIP2-L \
+#       out_subdir=paper_eval_textregion_plain/reimagenet_hard
+#
+# `readout` and `region_source` are `++` (add/override) because they are OPTIONAL
+# task knobs the dataset specs do not declare, so Hydra's struct mode rejects a
+# plain override. `readout_options` below is baked in (it is invariant across
+# datasets), so only `readout` (+ `region_source` for the predicted sets) is
+# per run.
+defaults:
+  - run_region_rescoring
+  - _self_
+
+# The base backbone is passed per run (model.backbone / model.label); no default
+# is asserted here so a run must name which frozen row it reads out of.
+
+# TextRegion's PUBLISHED trick hyperparameters, baked into every region-grid
+# dataset's region_recognition block. Invariant across datasets and required
+# (fail-fast) for the faithful `textregion` row — the official defaults are
+# scale (2016, 672) and global_patch_threshold 0.07 (TextRegionSegmenter.py:
+# --scale [2016, 672], --global_patch_threshold 0.07). `textregion_plain` reads
+# neither. Written once (&textregion_tasks) and aliased into every region-grid
+# dataset spec; Hydra merges the datasets node key by key, so only the specs a
+# run touches use it, and a plain `pool` / `crop` run ignores the block.
+datasets:
+  coco_instances:
+    tasks: &textregion_tasks
+      region_recognition:
+        readout_options:
+          textregion: {scale: [2016, 672], global_patch_threshold: 0.07}
+  saco_gold: {tasks: *textregion_tasks}
+  reimagenet: {tasks: *textregion_tasks}
+  visual_genome: {tasks: *textregion_tasks}
+  imagenet_a: {tasks: *textregion_tasks}
+  objectnet: {tasks: *textregion_tasks}

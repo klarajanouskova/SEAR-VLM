@@ -1,0 +1,17 @@
+# @package _global_
+# Download + install the ImageNet-S919 VALIDATION annotations (masks + split
+# lists) under <path.data>/ImageNet-S. Images are NOT downloaded — every mask
+# pairs with an existing ImageNet val JPEG through the official mapping file.
+#
+# Run:
+#   python scripts/eval/download_imagenet_s.py
+defaults:
+  - _self_
+
+dest_subdir: ImageNet-S     # under ${path.data}
+force: false                # re-download/re-extract even if already installed
+
+# Official LUSSeg sources (61 MB zip; only validation-segmentation/ is
+# extracted — the bundled train-semi masks are deliberately NOT installed).
+annotation_zip_url: "https://github.com/LUSSeg/ImageNet-S/releases/download/ImageNet-S/ImageNetS919-5f7f58ae1003d21da9409a8576bf7680.zip"
+meta_base_url: "https://raw.githubusercontent.com/LUSSeg/ImageNet-S/main/data"

@@ -1,0 +1,43 @@
+# @package _global_
+# GT-mask open-vocab segmentation retrieval (Protocol B, seg_gtmask_retrieval)
+# for the paper table's CROP rows: `base_SigLIP2-L::crop` and
+# `base_CLIP-L-336::crop`, which had no cells at all on the two ovseg columns.
+#
+# Protocol B had NO readout axis — evaluation/dense/ovseg/retrieval.py called
+# `enc.region_pool` directly — so the crop control could not be expressed from a
+# config at all. The axis was added there, reusing LVIS's `crop_features` and readout
+# LABELS so a crop row means the same thing on every benchmark; this config is
+# the run that fills the cells.
+#
+# `readouts: [crop]` ONLY, for the same reason as eval/fg_ovd_crop.yaml: the
+# region_pool rows for both encoders are already in the table from
+# the SigLIP2-L ovseg_gt run / eval/ovseg_gt_clipl.yaml, and the unified
+# report's harvest keeps the FIRST value on a duplicated row x column x metric
+# and warns. It also means no column here reads the trunk tokens, so this shard
+# never pays for the ViT forward the region_pool rows needed — only the
+# per-region crop re-encode.
+#
+# LIMIT: -1, not the parent eval/ovseg_bench's 10-image smoke default. The
+# published region_pool cells in these columns are over the full 5,000-image
+# split per entry (42,480 + 14,631 regions). A crop row measured on
+# a 1,500-image subset would sit in the same column as a full-split region_pool
+# row and silently mean something else, so this is pinned here rather than
+# inherited.
+#
+# Run:
+#   python scripts/eval/dense_bench.py --config-name eval/ovseg_gt_crop \
+#       models.device=cuda limit=-1
+defaults:
+  - ovseg_bench
+  - _shared/ovseg_gt_readouts_crop
+  - _shared/encoders_siglip2_l_clip_l
+  - _self_
+
+out_subdir: ovseg_gt_crop
+limit: -1                 # full 5,000-image split per entry — see LIMIT above
+
+# OFF, and stated rather than inherited: the two columns are different
+# BACKBONES (SigLIP2-L/16@384 vs HF CLIP-L/14@336), so the gate in
+# evaluation/dense/trunk_sharing.py could never find them trunk-equivalent —
+# and this shard reads no trunk tokens anyway.
+share_trunk: false

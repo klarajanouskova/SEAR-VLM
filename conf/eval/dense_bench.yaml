@@ -1,0 +1,206 @@
+# @package _global_
+# Dense / region / OWL benchmark: compare base SigLIP2 against finetuned
+# checkpoints across the tasks declared per dataset in `benchmarks` below.
+# Schema + dataset→task support: the `benchmarks` block below and docs/evaluation.md.
+#
+# Run (CPU, 10 images/dataset):
+#   python scripts/eval/dense_bench.py
+# Override:
+#   python scripts/eval/dense_bench.py limit=25 models.device=cuda
+defaults:
+  - _self_
+
+models:
+  device: cpu
+  cache_dir: null
+
+cudnn_enabled: true             # set false on V100 (SigLIP2 / OWLv2 patch-embed conv2d cuDNN engine error)
+# Cap this process's slice of the GPU. null = take the whole card (fine when the
+# GPU is exclusive). On a SHARED card (several users) set e.g. 40: exceeding
+# it then raises a CUDA OOM in THIS process instead of starving someone else.
+gpu_mem_cap_gb: null
+limit: 10                       # images per benchmark (-1 = all); per-benchmark `limit:` overrides
+seed: 0
+viz_examples: 4                 # per-task example images in the report
+out_subdir: dense_bench         # report dir: <report root>/<user>/<out_subdir>
+# When true, region_recognition (predicted region_source only — see
+# evaluation/dense/region_recognition/runner.py's _FAILURE_ELIGIBLE_REGION_SOURCES)
+# and detector_recognition each write a per-instance JSONL sidecar to
+# <out_dir>/failures/<task>_<dataset>_<variant>[_<encoder>].jsonl — the raw
+# material a (separate, not-yet-built) failure-case gallery script consumes.
+# Every scored instance is written, not just the wrong ones. No cost when false.
+save_failures: false
+# When true, every task that opts in (see evaluation/dense/predictions_sink.py)
+# writes its PER-IMAGE results to
+# <out_dir>/predictions/<task>/<dataset>/<variant>/<encoder>/ — predictions.jsonl
+# in the same format scripts/eval/run.py produces (so scripts/eval/recompute.py
+# reads them unchanged), or per_image_confusion.jsonl
+# for the segmentation tasks, whose unit of truth is a label map rather than a
+# top-k over candidates. Without this, dense_bench persists only the aggregate
+# metrics.json and everything below the mean dies with the job. No cost when
+# false. Distinct from save_failures, which keeps only the wrong instances of
+# two tasks; this keeps every scored unit of every opted-in task.
+save_predictions: false
+# When true, encoder columns whose frozen ViT trunk is PROVABLY identical share
+# one token-cache entry per image: the ViT forward (the dominant GPU cost) runs
+# ONCE for the group instead of once per column, and the fp32 patch-token cache
+# holds one copy instead of one per column (halving that RSS term for a pair).
+# The motivating pair is an off-the-shelf backbone alongside a MAP-pooling-head-
+# only finetune of it (adapter `pool_head`), whose `patch_tokens` is the whole
+# frozen vision tower below the trained head.
+# Strictly a performance knob — it can move no number. Before any two columns
+# are grouped, evaluation/dense/trunk_sharing.py::trunk_mismatch must prove:
+# same adapter/backbone class, device and autocast dtype; same image_size /
+# patch_size / grid_size / interpolate_pos / pool_layers; no dedicated
+# region_head on either; every vision-tower tensor except the pooling head's
+# torch.equal; and a probe forward through the real patch_tokens path returning
+# bit-identical tokens. Any failure is logged with its reason and BOTH columns
+# keep their own cache (i.e. exactly the behaviour with this knob off) — a LoRA
+# or full-finetune column can never be grouped. Only the vision side is shared:
+# the text memo stays per column.
+# Default OFF: it changes how every existing config executes, and the paper runs
+# want that opt-in and stated. Turn it on with `share_trunk=true` on the CLI.
+share_trunk: false
+# Scores kept per record. The default supports top-1/5 recompute; raise it toward
+# the vocab size to make a store lossless (see evaluation/predictions.py's
+# is_lossless) — the runners that need a metric deeper than this (FG-OVD's rank,
+# ovseg retrieval's top-10) store that value explicitly so it survives regardless.
+predictions_topk: 5
+# Read SAM3/OWLv2 detector predictions from a prediction store under
+# ${path.predictions}/localization/ (validated by candidate-set hash +
+# thresholds; live-computed misses are written through). Only consulted when the
+# config requests detector work (a predicted region_source or
+# detector_recognition). The store is optional, but when this is true a missing
+# or empty store fails fast. Without a store, run with
+# use_prediction_store=false to run the localizer online (slower: box prompts
+# are unbatched at eval).
+use_prediction_store: true
+
+# Readout axis (refexp_rec, refexp_mask_cls, lvis_region_recognition,
+# fg_ovd_ranking, seg_gtmask_retrieval). Each of these tasks scores regions
+# under a list of readouts, and not every backbone can serve every readout
+# (map_global needs a SigLIP2-style attention pool head, for example). Which
+# readouts a loaded column serves is checked once the encoders are built.
+# unsupported_readouts: what to do with a requested readout that NONE of the
+#   loaded columns can serve. `error` refuses the run; `skip` drops that
+#   readout for the run with one log line naming it and what the columns lack.
+#   A readout only some columns serve is always run on those columns only. A
+#   column left with no readout at all is an error under both values.
+# readouts_filter: optional list of readout names; only those readouts are
+#   run (null = every readout the config declares). A task's built-in readout
+#   (LVIS's region_pool) is always computed, so the filter must name it, e.g.
+#   readouts_filter=[region_pool] on an LVIS config.
+unsupported_readouts: error
+readouts_filter: null
+
+# --------------------------------------------------------------------------- #
+# Encoder columns
+# --------------------------------------------------------------------------- #
+encoders:
+  # Base (untuned) SigLIP2 references. 384 is the OWL backbone; 224 matches the
+  # crop/region-contrastive backbone — both included so every finetuned variant
+  # has a same-resolution baseline.
+  base:
+    - {backbone: siglip2_base_384, label: "base SigLIP2 @384"}
+    - {backbone: siglip2_base,     label: "base SigLIP2 @224"}
+
+  # Finetuned checkpoints to compare. Each entry is rebuilt by composing its
+  # training recipe (`config_name`) and strictly loading `model.safetensors` from
+  # `ckpt_dir/ckpt_subdir`. `overrides` are extra Hydra overrides applied when the
+  # recipe is recomposed. Benchmark configs set this list through a checkpoint
+  # group in conf/eval/aaai_ckpt/, for example `eval/aaai_ckpt@aaai_ckpt=<run>`.
+  finetuned: []
+
+  # Off-the-shelf OWLv2 reference detector. When enabled, it is evaluated on the
+  # SAME samples / candidate queries / GT and added as an extra column of the
+  # detection table (a purpose-built open-vocab detector as a yardstick). It
+  # runs at OWLv2's own ~960px preprocessing, so it is a reference under its
+  # native conditions, not a controlled backbone swap.
+  owlv2_detector:
+    enabled: false
+    model_id: google/owlv2-base-patch16-ensemble
+    label: "OWLv2-B/16 (HF, ref)"
+
+  # Off-the-shelf OWLv2 as a per-token DENSE encoder (zero-shot-segmentation
+  # column; capability filtering keeps it out of the other tasks).
+  owlv2_seg:
+    enabled: false
+    model_id: google/owlv2-base-patch16-ensemble
+    label: "OWLv2-base per-token (seg)"
+    image_size: 960
+
+  # SAM3 / OWLv2-grounding backends for the pluggable `region_source` (see the
+  # region_recognition/region_multilabel task options below) and the
+  # `detector_recognition` task. Neither is a DenseEncoder column, and neither
+  # is loaded unless some benchmark task below actually asks for it (no
+  # `enabled:` flag by design — see evaluation/dense/localizers.py).
+  sam3:
+    model_id: facebook/sam3           # HF auth resolves from ~/.cache/huggingface
+    hf_token: null
+  owlv2_grounding:
+    model_id: google/owlv2-base-patch16-ensemble
+    objectness_top_k: 80              # class-agnostic proposal cap (region_source: owlv2_*)
+    nms_iou: 0.5                      # dedup IoU for those proposals
+
+# --------------------------------------------------------------------------- #
+# The task × dataset matrix. Every task option is explicit (fail-fast — a
+# missing or unknown key raises before any model is built).
+#   region_recognition    source: mask|box · mask_threshold: min patch coverage
+#                         · region_source: gt (source: mask|box, unchanged) |
+#                           sam3_gtbox_mask | owlv2_vocab_box |
+#                           owlv2_vocab_sam3_mask | sam3_vocab_box |
+#                           sam3_vocab_mask (see
+#                           evaluation/dense/region_source.py) · match_iou: min
+#                           IoU for a predicted box to count as a match (else a
+#                           "localization miss", falls back to the GT box) ·
+#                           sam_mask_threshold: SAM3 mask-logit binarization
+#                           threshold — MUST be 0.5 (SAM3 sigmoids then
+#                           binarizes; 0.0 floods the mask to the whole frame).
+#                           sam_score_threshold/sam_chunk_size: SAM3 text-prompt
+#                           acceptance score / candidate-label batch size — the
+#                           SAME knobs detector_recognition takes, only
+#                           consulted by sam3_vocab_box/sam3_vocab_mask. All are
+#                           declared unconditionally but only consulted when
+#                           region_source != gt (sam_score_threshold/
+#                           sam_chunk_size only for the *_vocab_* sources).
+#   detection             top_k: region_pool candidates · iou_thr: recall hit
+#                         · detection_score: how a candidate is ranked for mAP —
+#                           `class_x_objectness` = sigmoid(class)·sigmoid(objectness)
+#                           (the score the OWL heads are trained against), or
+#                           `class` = sigmoid(class) alone (the OWLv2 paper's
+#                           inference protocol, which drops the objectness head at
+#                           test time). Grounding recall ranks by class similarity
+#                           either way.
+#   zeroshot_segmentation modes: perpatch|window3|window5|window9 · n_thresholds
+#                         · threshold_split: image fraction the held-out
+#                           threshold is selected on (mIoU_heldout)
+#   region_multilabel     val/mlc-faithful; thresholds = firing probabilities ·
+#                         region_source/match_iou/sam_mask_threshold as above
+#   multilabel            image-level, rank-based (no options)
+#   detector_recognition  SAM3/OWLv2 as a per-object recognizer, NO encoder —
+#                         detectors: subset of [sam3, owlv2] (one column each)
+#                         · match_iou: min IoU to count a detection as
+#                           localized · sam_score_threshold: SAM3 text-prompt
+#                           segment-acceptance score · sam_mask_threshold: SAM3
+#                           mask binarization (0.5, see above) · sam_chunk_size:
+#                           candidate labels per batched SAM3 text-tower call.
+# --------------------------------------------------------------------------- #
+benchmarks:
+  - dataset: saco_gold
+    split: metaclip_a
+    max_negatives: 20           # cap hard-negative phrases per image
+    tasks:
+      region_recognition:    {source: mask, mask_threshold: 0.25, region_source: gt, match_iou: 0.5, sam_mask_threshold: 0.5, sam_score_threshold: 0.5, sam_chunk_size: 32}
+      detection:             {top_k: 100, iou_thr: 0.5, detection_score: class_x_objectness}
+      zeroshot_segmentation: {modes: [perpatch, window3, window9], n_thresholds: 21, threshold_split: 0.5}
+      region_multilabel:     {source: mask, mask_threshold: 0.25, thresholds: [0.3, 0.5, 0.7], region_source: gt, match_iou: 0.5, sam_mask_threshold: 0.5, sam_score_threshold: 0.5, sam_chunk_size: 32}
+      multilabel:            {}
+  - dataset: coco
+    split: val
+    year: 2017
+    tasks:
+      region_recognition:    {source: mask, mask_threshold: 0.25, region_source: gt, match_iou: 0.5, sam_mask_threshold: 0.5, sam_score_threshold: 0.5, sam_chunk_size: 32}
+      detection:             {top_k: 100, iou_thr: 0.5, detection_score: class_x_objectness}
+      zeroshot_segmentation: {modes: [perpatch, window3, window9], n_thresholds: 21, threshold_split: 0.5}
+      region_multilabel:     {source: mask, mask_threshold: 0.25, thresholds: [0.3, 0.5, 0.7], region_source: gt, match_iou: 0.5, sam_mask_threshold: 0.5, sam_score_threshold: 0.5, sam_chunk_size: 32}
+      multilabel:            {}

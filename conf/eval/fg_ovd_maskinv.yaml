@@ -1,0 +1,120 @@
+# @package _global_
+# FG-OVD fine-grained caption ranking (8 tracks, hard attribute negatives) for
+# the paper's MaskInversion column (arXiv:2407.20034). Everything except the
+# `readouts` list and its hyperparameter block is inherited verbatim from
+# eval/fg_ovd, so the protocol is the shipped one.
+#
+# ONE column, unlike the Alpha-CLIP shard next door: MaskInversion is a READOUT
+# of an ordinary frozen CLIP, not a model of its own. It optimises a localized
+# embedding at test time against the region mask, on the SAME frozen
+# CLIP-L/14@336 that already serves `region_pool` — so the method and its
+# control share a column, a checkpoint and a forward:
+#
+#   base_CLIP-L-336 :: mask_inversion   the method under test
+#   base_CLIP-L-336 :: region_pool      the control — identical weights, the
+#                                       only difference is how the region enters
+#
+# That shared column is why the paper table renders this row as
+# `base_CLIP-L-336::MaskInversion`, and it makes the comparison tighter than the
+# Alpha-CLIP one: there is no backbone difference to confound it.
+#
+# `crop` is not requested here. The FG-OVD crop control has its own config
+# (conf/eval/fg_ovd_crop.yaml), so it is computed once and not repeated per
+# method.
+#
+# COST: this is by far the most expensive readout in the suite — ~123-135 ms per
+# region at 448px, against ~0.06 ms/region for mask pooling (see the timing
+# table in the paper's cost analysis). The method is a per-image gradient
+# optimisation: ONE trunk capture plus `iterations` joint AdamW steps over the
+# image's whole (R, D) region matrix, never a loop over regions. FG-OVD is the
+# cheapest of the four benchmarks for it (~18.5k objects x 2 sources), which is
+# why it can run as a single job on one GPU.
+#
+# Run (paper protocol, anchor weight alpha=0):
+#   python scripts/eval/dense_bench.py --config-name eval/fg_ovd_maskinv \
+#       models.device=cuda limit=-1
+#
+# Anchor-weight sweep (paper 4.2: alpha * (1 - cos(LET, global)); tuned by the
+# paper for RefCOCO/RefCOCO+ only). Set `protocol.mask_inversion.alpha`; the
+# output directory gets the suffix `_a<alpha>` (fg_ovd_maskinv_a1, _a2.5, _a5,
+# _a10), which the unified report parses back into the anchor value. Nothing
+# else changes:
+#   python scripts/eval/dense_bench.py --config-name eval/fg_ovd_maskinv \
+#       models.device=cuda limit=-1 protocol.mask_inversion.alpha=1.0
+#   (and alpha=2.5, alpha=5, alpha=10)
+defaults:
+  - fg_ovd
+  - _shared/encoders_clip_l
+  - _self_
+
+out_subdir: fg_ovd_maskinv${protocol.anchor_tag}
+
+# Explicit -1 (all images/track), matching eval/fg_ovd_clipl.yaml and
+# the SigLIP2-L FG-OVD run, so this column's number is directly comparable
+# to the base/finetuned columns already in the paper table.
+limit: -1
+
+# OFF, and stated rather than inherited: a single column has nothing to share.
+share_trunk: false
+
+# THE PUBLISHED PROTOCOL. Every knob of the MaskInversion block is required (the
+# parser in region_embedders.MaskInversionOptions.from_config refuses to invent
+# one) because each of them moves the number that gets printed. The values are
+# the ones pinned for the paper's supplementary material for exactly this table.
+protocol:
+  mask_inversion:
+    iterations: 10        # paper 4.2: "10 gradient descent iterations"
+    # NOT a published value. The paper states no lr; the official repo
+    # disagrees with itself 5x (class default 0.1, example scripts 0.5)
+    # and the difference is worth ~20 points of region top-1 — larger
+    # than the gap between MaskInversion and the baselines it is
+    # compared against. 0.1 is the value we selected by measurement AND
+    # verified our implementation against the official one at (the
+    # upstream paper does not state it); any
+    # reporting of this row must call the lr a chosen value.
+    lr: 0.1
+    # Anchor regulariser alpha*(1 - cos(LET, global)). The paper uses 5
+    # for RefCOCO/RefCOCO+ and 0 "for all other datasets" — FG-OVD is an
+    # other dataset, so 0 is on-protocol here with no ambiguity.
+    alpha: 0.0
+    layer_index: -1       # last-layer explainability (method default)
+    # 448, per the paper's Appendix L (positional embeddings bicubically
+    # resampled from the 336-native checkpoint). Measured, not assumed:
+    # 448 beats the backbone's native 336 by +3.25 top-1 on full COCO
+    # val2017, because the explainability grid is 32x32 rather than
+    # 24x24 and the resample costs nothing. Masks are rasterised at the
+    # same 448 so the map and its target agree exactly.
+    image_size: 448
+    mask_size: 448
+    # null = the official min-max map normalisation (not a quantile).
+    robust_norm_quantile: null
+    # Regions optimised per call. The method holds per-region
+    # activations — 19.1 GB peak at R=30 in the authors' own
+    # measurements — so crowded images are CHUNKED rather than trusted
+    # to fit. Pinned at 16 everywhere in this repo: the chunk size
+    # perturbs results, so it is a protocol constant, not a memory dial.
+    max_regions: 16
+    # The paper's 3.3 gradient decomposition. Mathematically EXACT
+    # (verified to 1.3e-15 relative in float64 by the standalone
+    # driver), so this is a pure cost knob, and CLIP-only — which every
+    # column here is.
+    fast_decomposition: true
+  # Output-name suffix: empty at this benchmark's paper anchor weight (0.0),
+  # `_a<alpha>` otherwise.
+  anchor_tag: ${sear_anchor_tag:${protocol.mask_inversion.alpha},0.0}
+
+benchmarks:
+  # Entry-for-entry the same matrix as eval/fg_ovd.yaml — only `readouts` and
+  # `readout_options` differ. Restated because Hydra replaces a list wholesale;
+  # the values come from `protocol`.
+  - dataset: fg_ovd
+    tracks: ${protocol.tracks}
+    min_negatives: ${protocol.min_negatives}
+    tasks:
+      fg_ovd_ranking:
+        sources: [box, mask]
+        mask_threshold: 0.25
+        template: ${protocol.template}
+        readouts: [mask_inversion, region_pool]
+        readout_options:
+          mask_inversion: ${protocol.mask_inversion}

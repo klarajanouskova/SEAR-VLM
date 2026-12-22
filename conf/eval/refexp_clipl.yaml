@@ -1,0 +1,62 @@
+# @package _global_
+# Referring-expression benchmarks (RefCOCO/+/g REC + RefCOCO/PhraseCut mask-cls)
+# for the frozen CLIP-L-336 backbone. Everything except the encoder column and
+# the readout list is inherited verbatim from eval/refexp_bench, so the protocol
+# is the shipped one.
+#
+# One column: base_CLIP-L-336, the frozen off-the-shelf backbone. The SEAR-CLIP
+# rows come from eval/aaai_refexp with `eval/aaai_ckpt@aaai_ckpt=<run>` (e.g.
+# aaai_s1_qwen_clip_hn) and `readouts_filter=[region_pool]`. `share_trunk: true` is kept for parity with the other
+# shards; with a single column it has no effect.
+#
+# Run (full protocol, one benchmark entry per shard):
+#   python scripts/eval/dense_bench.py --config-name eval/refexp_clipl \
+#       models.device=cuda limit=-1
+defaults:
+  - refexp_bench
+  - _shared/encoders_clip_l
+  - _self_
+
+out_subdir: refexp_clipl
+share_trunk: true
+
+# Explicit -1 (all images/benchmark) so this can never silently inherit
+# refexp_bench.yaml's limit: 10 CPU-smoke default (always stated per-shard).
+# Same value as the SigLIP2 pair's actual full run, for a directly comparable
+# number.
+limit: -1
+
+# CLIP cannot serve the inherited `gap` readout, so this config narrows the
+# readout list on every entry. `gap` means the mean of the region's
+# TEXT-COMPARABLE per-patch features, which SigLIP2 produces through
+# project_patch_tokens(tokens, head=...); CLIP never overrides that method, so
+# the call raised TypeError("project_patch_tokens() got an unexpected keyword
+# argument 'head'") one minute into the run — the same class
+# of mid-run death as the LVIS baselines narrowed in eval/lvis_clipl.yaml.
+#
+# The guard added since (evaluation.dense.config.check_encoder_readout_support)
+# catches this in seconds now, before any dataset is loaded — but it RAISES here
+# rather than self-healing, and rightly so: the column below is CLIP, so
+# `gap` would be a promised table with no column able to fill it. Skipping is
+# for a readout SOME column can serve. Hence the explicit list.
+#
+# That leaves region_pool (CLIP's CLSPoolFinetuneAdapter genuinely implements the
+# region path) and crop (the pixel-side global encode), both of which every
+# column here serves.
+benchmarks:
+  # The eval/refexp_bench matrix with this config's readouts. Hydra replaces a
+  # list wholesale, so the nine entries are restated; each task block is written
+  # once (&rec, &mask_cls) and aliased into every entry that runs it.
+  - dataset: refcoco
+    split: val
+    tasks:
+      refexp_rec: &rec {candidate_sources: [gt, mattnet], readouts: [region_pool, crop], iou_thr: 0.5, min_overlap: 0.0}
+      refexp_mask_cls: &mask_cls {readouts: [region_pool, crop], mask_threshold: 0.25}
+  - {dataset: refcoco, split: testA, tasks: {refexp_rec: *rec}}
+  - {dataset: refcoco, split: testB, tasks: {refexp_rec: *rec}}
+  - {dataset: refcoco+, split: val, tasks: {refexp_rec: *rec, refexp_mask_cls: *mask_cls}}
+  - {dataset: refcoco+, split: testA, tasks: {refexp_rec: *rec}}
+  - {dataset: refcoco+, split: testB, tasks: {refexp_rec: *rec}}
+  - {dataset: refcocog, split: val, tasks: {refexp_rec: *rec}}
+  - {dataset: refcocog, split: test, tasks: {refexp_rec: *rec}}
+  - {dataset: phrasecut, split: test, tasks: {refexp_mask_cls: *mask_cls}}

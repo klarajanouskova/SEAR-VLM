@@ -1,0 +1,9 @@
+defaults:
+  - cc3m_qwen
+
+# AAAI stage-2 CC3M node: EXACTLY 1,000,000 qwen3.6-35b object_parts keys,
+# a seeded (seed=0) subsample of the proven 2026-07-18 qwen_1m snapshot
+# (1,015,615 imgs) — scripts/preprocess/subsample_key_index.py. Store root is
+# the snapshot tree (immutable); the index restricts which keys train.
+api_annotations_root: ${path.data}/strap/annots/cc3m
+api_annotations_key_index: ${path.data}/strap/indexes/cc3m_qwen_aaai_1m.frozen.txt

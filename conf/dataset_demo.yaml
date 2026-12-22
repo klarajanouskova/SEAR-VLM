@@ -1,0 +1,30 @@
+defaults:
+  - data: imagenet
+  - data/view: none
+  - _self_
+
+dataset_demo:
+  split: all_test            # train | test | test_a | test_r | … | all_test; overrides data.split
+  n_samples: 16              # number of sample images shown in the report
+
+# Options for the API-annotation gallery report.
+api_annotation_report:
+  n_per_dataset: 5
+  seed: 42
+  output: null               # null → <path.out>/reports/demos/api_annotation_gallery.html
+
+# COCO captions download options.
+coco_download:
+  from_local: null  # set to a local COCO directory to use an existing copy
+  annotations: true        # only used when from_local is null
+  images: none             # none | val | train | all (only used when from_local is null)
+
+# SACo-Gold download options.
+download:
+  annotations: true          # download HF annotation JSONs
+  images: none               # none | metaclip | sa1b | all
+  domain: null               # null/'all' or a specific SACo domain (metaclip, sa1b, …)
+  annotator: null            # null/'all' or a specific annotator (a/b/c)
+  sa1b_tar: null             # if set (path or URL), use a Meta sa_co_gold tar for SA-1B instead of Roboflow
+  roboflow_annotator: a      # which Roboflow project to pull (a/b/c — images are shared across annotators)
+  roboflow_version: null     # specific RF version; null = latest

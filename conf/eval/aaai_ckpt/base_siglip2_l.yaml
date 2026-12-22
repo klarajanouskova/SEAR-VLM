@@ -1,0 +1,15 @@
+# @package _global_
+# One encoder column: FROZEN SigLIP2-L/16@384 as released, the untuned reference
+# for every SigLIP2-L run (aaai_s1_large*, aaai_s2_large*, aaai_s1_qwen_large*).
+# Not a checkpoint: it is a group option so that it can be selected into the
+# eval/aaai_<benchmark> configs exactly like a checkpoint, e.g. on a benchmark
+# where a finetuned row needs its untuned reference measured through the same
+# transform and the same pooling path.
+#
+# `base_SigLIP2-L` is the report's MODEL_META key itself, so it needs no alias.
+# Compare base_siglip2_b.yaml, whose label is load-bearing for the opposite
+# reason.
+encoders:
+  base:
+    - {backbone: siglip2_large_384, label: base_SigLIP2-L}
+  finetuned: []

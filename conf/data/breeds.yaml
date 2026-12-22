@@ -1,0 +1,11 @@
+defaults:
+  - base
+
+# BREEDS superclass tasks over ImageNet val (Santurkar et al.). Each task covers
+# a curated subset of ImageNet leaves grouped into superclasses; the eval scores
+# each task only over its covered images. Same ImageNetHier loader as
+# imagenet_hier, differing only in the named-split list.
+dataset: 'ImageNetHier'
+dataset_folder: 'ImageNet'
+split: 'test'                              # ImageNet val (50k)
+levels: [breeds_entity13, breeds_entity30, breeds_living17, breeds_nonliving26]

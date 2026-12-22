@@ -1,0 +1,9 @@
+# @package _group_
+# Region-level multilabel: every GT region pooled through the attention head
+# and scored against the in-batch label vocabulary with the model's OWN
+# trained scaler — byte-identical to the training val/mlc metric
+# (evaluation/dense/multilabel/mlc.py). Per-task options (source,
+# mask_threshold, thresholds) live in the dataset spec's
+# tasks.region_multilabel block.
+# Composed under tasks_cfg.region_multilabel.
+metrics: []

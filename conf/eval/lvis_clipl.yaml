@@ -1,0 +1,65 @@
+# @package _global_
+# LVIS v1 macro region recognition (1203-way, rare/common/frequent bands)
+# for the frozen CLIP-L-336 backbone. Everything except the encoder column and
+# the baseline list is inherited verbatim from eval/lvis_regioncls, so the
+# protocol is the shipped one.
+#
+# One column: base_CLIP-L-336, the frozen off-the-shelf backbone. The SEAR-CLIP
+# rows come from eval/aaai_lvis with `eval/aaai_ckpt@aaai_ckpt=<run>` (e.g.
+# aaai_s1_qwen_clip_hn) and `readouts_filter=[region_pool]`. `share_trunk: true` is kept for parity with the other
+# shards; with a single column it has no effect.
+#
+# Run (full protocol, one benchmark entry per shard):
+#   python scripts/eval/dense_bench.py --config-name eval/lvis_clipl \
+#       models.device=cuda limit=-1
+defaults:
+  - lvis_regioncls
+  - _shared/encoders_clip_l
+  - _self_
+
+out_subdir: lvis_clipl
+share_trunk: true
+
+# 5,000 images, not the inherited 2,000. Measured against the full 19,626-image
+# val split, this is the knee for the metric that matters: LVIS's headline is a
+# MACRO mean over classes, and the rare band is only 1,200 instances spread over
+# 178 categories, so a subset that thins it changes the class set the mean is
+# taken over.
+#
+#   limit   images   regions   rare cats    rare instances
+#    2000    2 000    31 625    178/178       877  (73 %)
+#    5000    5 000    73 567    178/178     1 200  (100 %)
+#   12000   12 000   156 141    178/178     1 200  (100 %)
+#
+# At 5,000 EVERY rare instance and every category present in val survives, so
+# macc_rare / the macro means are over the identical class set as limit=-1 and
+# only the frequent band (230k instances — negligible variance) is subsampled.
+# Nothing above 5,000 adds anything to the rare band. ~30 % of the full-split
+# compute. There is no official LVIS minival/2k subset shipped with the dataset.
+# Same value as the SigLIP2 pair's run, for a
+# directly comparable number.
+limit: 5000
+
+# CLIP cannot serve two of the inherited LVIS baselines, so this config narrows
+# them. `map_global` calls pool_with_attention_head_grad and `value_pool` calls
+# project_patch_tokens — both are operations on SigLIP2's attention-pool MAP
+# head, and models/base_vlm.py raises NotImplementedError("CLIP does not provide
+# a gradable pool head") for them. Nothing in the capability system gates a
+# per-baseline requirement, so leaving them in crashed the run one minute in
+# rather than failing at config validation.
+# `gap` is dropped too: on LVIS it scores 0.0006 macc_top1 for EVERY column —
+# below the 1/1203 chance rate — because this task's gap path means raw
+# hidden-state tokens with no text-comparable projection. It is an invalid row,
+# not a weak baseline, so there is no reason to pay for it here.
+# That leaves the implicit region_pool readout plus crop, both of which CLIP's
+# CLSPoolFinetuneAdapter genuinely implements.
+benchmarks:
+  - dataset: lvis
+    split: val
+    tasks:
+      lvis_region_recognition:
+        sources: [box, mask]
+        mask_threshold: 0.25
+        keep_parenthetical: false
+        template: ${protocol.template}
+        baselines: [crop]

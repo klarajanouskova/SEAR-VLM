@@ -1,0 +1,39 @@
+# @package _global_
+# Region-grid datasets that conf/eval/alphaclip_region.yaml's `datasets` block
+# does not carry: ReImageNet (hard subset) and four SACo-Gold protocol-A
+# domains. With the three SACo domains in that block (metaclip, wiki_common,
+# crowded) they complete the six-domain SACo mean.
+#
+# Selected by the eval/maskinversion_region*_gaps configs. Each entry follows the
+# same region-source contract (SAM3 store variant, match_iou, thresholds) as the
+# alphaclip_region.yaml entries, so these cells are the same evaluation as the
+# other region-grid columns.
+datasets:
+  - name: reimagenet
+    limit: -1                # full hard subset (14,664 imgs / 55,161 regions)
+    bench:
+      dataset: reimagenet
+      split: test_reimagenet
+      images_root: "${path.data}/imagenet_fullres/validation"
+      exclude_crowd_boxes: false
+      min_distinct_classes: 2
+      expand_equivalents: true
+    region_source:
+      region_source: sam3_gtbox_mask
+      match_iou: 0.5
+      sam_mask_threshold: 0.5
+      sam_score_threshold: 0.5
+      sam_chunk_size: 32
+  # SACo-Gold protocol-A domains (native GT masks, per-image hard negatives).
+  - name: saco_sa1b
+    limit: -1                #   993 img /  30,306 regions
+    bench: {dataset: saco_gold, split: sa1b_a, max_negatives: "${protocol.max_negatives}"}
+  - name: saco_attributes
+    limit: -1                #  1328 img /   3,663 regions
+    bench: {dataset: saco_gold, split: attributes_a, max_negatives: "${protocol.max_negatives}"}
+  - name: saco_fg_food
+    limit: -1                #   999 img /  10,041 regions
+    bench: {dataset: saco_gold, split: fg_food_a, max_negatives: "${protocol.max_negatives}"}
+  - name: saco_fg_sports
+    limit: -1                #  1143 img /   5,075 regions
+    bench: {dataset: saco_gold, split: fg_sports_equipment_a, max_negatives: "${protocol.max_negatives}"}

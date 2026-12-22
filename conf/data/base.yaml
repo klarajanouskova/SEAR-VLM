@@ -1,0 +1,17 @@
+dataset: null
+dataset_folder: null
+split: 'test'
+dataset_name: null                            # canonical dataset name for the annotation /
+                                              # postproc trees (mllm-annots/…/<dataset_name>/,
+                                              # postproc/<kind>/<model>/<dataset_name>/) — NOT the
+                                              # image folder (dataset_folder may be any name or
+                                              # contain slashes). Writers fail fast when unset.
+api_annotations_root: null                    # path to annotation dir; null = disabled
+api_annotations_required: false               # if true, fail when annotations are disabled or empty
+api_annotations_only_annotated: false         # if true, skip images with no annotation
+api_annotations_schema: 'objects_parts_structured'  # schema used to parse annotations; set to 'classify_ow' to use ClassifyOwAnnotationSource
+api_annotations_key_index: null               # frozen key-index file (one key/line); pins a still-growing annotation store to a snapshot — see scripts/preprocess/freeze_annot_index.py
+refinement_root: null                         # path to SAM-refinement tree; null = disabled (the "load refinement" flag)
+refinement_required: false                    # if true, fail when refinement is disabled or the tree is empty
+refinement_variant: null                      # variant subdir feeding refinement_root interpolation; set by refinement-enabled data configs
+extracted_root: null                          # (DataComp) read pre-extracted <root>/<shard>/<stem>.jpg files instead of seeking into NFS tar shards; null = tars

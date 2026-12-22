@@ -1,0 +1,28 @@
+# @package _global_
+# FG-OVD fine-grained caption ranking for ONE AAAI checkpoint.
+#
+# The protocol — 8 tracks, box+mask conditioning, min_negatives, the identity
+# caption template — is inherited VERBATIM from eval/fg_ovd, so these rows are
+# comparable cell-for-cell with the paper table's FG-OVD columns. The only thing
+# this file changes is which encoder column runs.
+#
+# Run (one checkpoint per invocation; `eval/aaai_ckpt@aaai_ckpt` picks it):
+#   python scripts/eval/dense_bench.py --config-name eval/aaai_fg_ovd \
+#       eval/aaai_ckpt@aaai_ckpt=aaai_s1_large models.device=cuda limit=-1 \
+#       out_subdir=aaai_fg_ovd_s1_large
+defaults:
+  - fg_ovd
+  - aaai_ckpt: aaai_s1_qwen_large_hn  # override: eval/aaai_ckpt@aaai_ckpt=<run>
+  - _self_
+
+# `aaai_` prefix on every out_subdir keeps these dirs OUT of the existing
+# paper_eval table: its harvest globs bench dirs as refexp_*/lvis_*/fg_ovd_*/
+# ovseg_* (scripts/report_gen/paper_eval_unified_report.py), which `aaai_fg_ovd*`
+# does not match. The aaai_* report tables harvest `aaai_*` instead. Overridden per
+# shard so one dir holds one checkpoint.
+out_subdir: aaai_fg_ovd
+limit: -1                          # all 8 tracks, every image
+
+# Nothing to share with one column; left explicit so the log does not claim a
+# sharing decision was made.
+share_trunk: false

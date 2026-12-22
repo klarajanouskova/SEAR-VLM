@@ -1,0 +1,21 @@
+# conf/strap_from_parquet.yaml
+# Convert the released STRAP Parquet files (hf.co/datasets/vrg-prague/STRAP) into
+# the per-image JSON store and key index that the training configs read. See
+# strap/README.md for the full steps.
+#
+# Run (from project root):
+#   python scripts/preprocess/strap_from_parquet.py strap.config=cc3m
+#   python scripts/preprocess/strap_from_parquet.py strap.config=datacomp
+defaults:
+  - _self_
+
+strap:
+  config: ???                 # cc3m | datacomp
+  parquet_dir: '${path.data}/strap/parquet/${strap.config}'
+  annotations_root: '${path.data}/strap/annots/${strap.config}'
+  key_index: '${path.data}/strap/indexes/${strap.config}_qwen_aaai_1m.frozen.txt'
+  # datacomp only: extracted images with their .json sidecars (<shard>/<stem>.json
+  # holding caption and url). Rows are matched to images by uid.
+  images_root: '${path.data}/recap-datacomp-1b-wds-extracted/train'
+  workers: 16                 # threads for reading sidecars and writing annotations
+  overwrite: false            # rewrite existing annotation files and the key index

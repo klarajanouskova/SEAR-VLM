@@ -1,0 +1,12 @@
+# @package _global_
+# SEAR-CLIP: single-stage STRAP recipe, CLIP-L@336, WITH style-matched hard negatives.
+# The aaai_s2_clip_hn recipe+data ("phase 2 run as phase 1") from a COLD start
+# instead of a stage-1 warm start. See aaai_s1_qwen.yaml for the full recipe
+# and why epochs=8 / resume_from=null / resume_mode=full are set here.
+defaults:
+  - aaai_s2_clip_hn
+  - _self_
+
+epochs: 8
+resume_from: null
+resume_mode: full

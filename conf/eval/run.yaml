@@ -1,0 +1,119 @@
+# @package _global_
+# The single evaluation entry config (scripts/eval/run.py).
+#
+#   python scripts/eval/run.py task=multilabel                # every multilabel dataset
+#   python scripts/eval/run.py task=classification 'datasets_filter=[imagenet]'
+#   python scripts/eval/run.py task=multilabel 'datasets_filter=[reimagenet]' \
+#       model.kind=checkpoint model.ckpt_dir=/path/to/run/last model.label=my_run
+#
+# task     — required: which task kind to run. Its default metric set comes
+#            from conf/eval/task/<task>.yaml (all composed under tasks_cfg).
+# datasets — one spec per dataset (conf/eval/dataset/), each declaring the
+#            tasks it supports + per-task options. datasets_filter=null runs
+#            every spec supporting the task.
+# model    — what to evaluate: a base backbone (kind=backbone) or a finetune
+#            checkpoint (kind=checkpoint; rebuilds the training recipe's task
+#            for the strict model.safetensors load).
+defaults:
+  - task@tasks_cfg.classification: classification
+  - task@tasks_cfg.multilabel: multilabel
+  - task@tasks_cfg.hierarchy: hierarchy
+  - task@tasks_cfg.region_recognition: region_recognition
+  - task@tasks_cfg.detection: detection
+  - task@tasks_cfg.zeroshot_segmentation: zeroshot_segmentation
+  - task@tasks_cfg.region_multilabel: region_multilabel
+  - task@tasks_cfg.masked_classification: masked_classification
+  - task@tasks_cfg.retrieval: retrieval
+  - dataset@datasets.imagenet: imagenet
+  - dataset@datasets.reimagenet: reimagenet
+  - dataset@datasets.reimagenet_whole: reimagenet_whole
+  - dataset@datasets.coco_instances: coco_instances
+  - dataset@datasets.saco_gold: saco_gold
+  - dataset@datasets.imagenet_a: imagenet_a
+  - dataset@datasets.objectnet: objectnet
+  - dataset@datasets.visual_genome: visual_genome
+  - dataset@datasets.imagenet_s: imagenet_s
+  - dataset@datasets.coco_retrieval: coco_retrieval
+  - dataset@datasets.imagenet_f: imagenet_f
+  - dataset@datasets.imagenet_hier: imagenet_hier
+  - dataset@datasets.breeds: breeds
+  - _self_
+
+task: ???                  # classification | multilabel | hierarchy | region_recognition |
+                           # detection | zeroshot_segmentation | region_multilabel (tasks_cfg keys)
+datasets_filter: null      # null = all datasets supporting the task; or e.g. [reimagenet]
+
+model:
+  kind: backbone           # backbone | checkpoint
+  backbone: siglip2_base   # kind=backbone: models.load_model factory name
+  label: null              # results subdir name; null = the backbone name
+                           # (required explicitly for kind=checkpoint)
+  # kind=backbone only: run the backbone at this resolution (a multiple of the
+  # patch size), interpolating its position embeddings. null = the native size.
+  # kind=checkpoint takes this from its recipe's `models.input_resolution`
+  # instead, so a checkpoint is always evaluated at the size it trained at.
+  # Needed when a base column is compared against a finetune trained at a
+  # non-native size: DINOv3.txt is natively 224, so for a finetune trained at
+  # 384 a base row at 224 is not the alpha=0 limit of its WiSE-FT sweep.
+  input_resolution: null
+  # kind=checkpoint only:
+  recipe: aaai_s1_qwen_large_hn   # conf/finetune/<recipe>.yaml, composed in-code
+  recipe_overrides: []     # e.g. [adapter.kwargs.map_head=full,adapter.kwargs.num_last_layers=3]
+  ckpt_dir: null           # dir containing model.safetensors, a release folder, or
+                           # hf://<org>/<repo> (required)
+  # WiSE-FT (Wortsman et al. 2022) weight-space interpolation toward the base
+  # backbone, applied at load time. alpha=1 = plain finetune, alpha=0 = base
+  # weights through the trained head; null = disabled (plain checkpoint load).
+  wise_ft:
+    alpha: null            # e.g. model.wise_ft.alpha=0.5 for a 50/50 ensemble
+
+eval_batch_size: 256
+# Batch size for the ViT forward that fills the REGION tasks' token cache
+# (FeatureCache.warm_tokens). Their scoring loop reads tokens one image at a time,
+# which on its own drives the ViT at batch 1 and leaves the GPU ~0-30% utilised
+# (measured on V100); pre-warming in batches is numerically identical and
+# collapses the kernel launches. Set <= 1 to restore the lazy per-image path.
+token_batch_size: 32
+num_workers: 4
+mixed_precision: bf16      # bf16 | no (autocast + preload dtype on GPU)
+# Set false on GPUs where the patch-embedding convolution has no cuDNN kernel
+# (e.g. SigLIP's patch-embed conv2d on V100 / sm_70, which aborts). false makes
+# torch use its native conv, which costs nothing for a ViT (the patch embedding
+# is its only convolution). Leave true elsewhere.
+cudnn_enabled: true
+resize_mode: squash        # eval transform geometry (squash = SigLIP-native)
+seed: 0
+limit: 0                   # images per dataset (deterministic subset); 0 = all —
+                           # limit>0 writes under <model label>/limit<N>/ (never
+                           # overwrites a full run)
+stratified: false          # limit>0 subset policy: false = seeded random draw;
+                           # true = class-balanced (datasets.sampling.stratified_
+                           # subset_indices), needs per-sample int labels
+                           # (single-label classification). Dense tasks stratify
+                           # regardless of this flag.
+out_subdir: eval           # results root: <path.out>/<out_subdir>/<task>/<dataset>/<model label>/
+
+# Per-image prediction store (evaluation/predictions.py): top-k scores + target
+# per image, written next to results.json, for subset eval / metric recompute /
+# viz WITHOUT re-running the model (see scripts/eval/recompute.py). Every record
+# is stamped with a model fingerprint (checkpoint content hash) + config + git
+# commit, so a store is never wrongly reused across models.
+predictions:
+  enabled: true
+  topk: 5                  # top-k scores kept per image. topk >= vocab size is
+                           # LOSSLESS — then `fresh: false` reuse below is exact.
+  fresh: false             # false: if a matching store already exists AND is
+                           # lossless, re-emit metrics from it and SKIP the model.
+                           # true: always re-run the model and overwrite the store.
+  content_hash: true       # sha256 the checkpoint weights into the fingerprint
+                           # (a few seconds; the tamper-evident model identity).
+
+# `model` vs `models` — easy to mix up, deliberately NOT renamed:
+#   model   (above) = WHAT to evaluate (backbone / checkpoint, label).
+#   models  (below) = the repo-wide models.load_model plumbing node
+#                     (device, HF cache), named to match training configs so
+#                     finetune recipes compose unchanged. Device goes HERE:
+#                     models.device=cpu
+models:
+  device: cuda
+  cache_dir: null

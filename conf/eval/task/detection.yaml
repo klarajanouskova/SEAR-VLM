@@ -1,0 +1,9 @@
+# @package _group_
+# OWL open-vocab detection: grounding recall@k + COCO mAP via
+# evaluation.metrics.detection.OwlEvalAccumulator (pinned pycocotools
+# backend). Requires a checkpoint whose training task carries an OWL
+# detection head — the task's supports() fails fast otherwise. Per-task
+# options (top_k, iou_thr, detection_score) live in the dataset spec's
+# tasks.detection block.
+# Composed under tasks_cfg.detection.
+metrics: []

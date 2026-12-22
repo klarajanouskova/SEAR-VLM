@@ -1,0 +1,76 @@
+# @package _global_
+# SEAR-SigLIP2-LoRA: single-stage STRAP recipe, SigLIP2-large, WITH hard negatives, LoRA on ALL 24
+# vision blocks — i.e. aaai_s1_qwen_large_hn with the tower unfrozen.
+#
+# Same qwen 1M data, same 8 epochs, same cold start, same HN setting as
+# aaai_s1_qwen_large_hn; the ONLY differences are what is TRAINABLE and the
+# batch size that choice forces:
+#
+#   aaai_s1_qwen_large_hn          adapter=pool_head : towers FROZEN, only the MAP
+#                                  (attention-pooling) head trains. bs 512.
+#   aaai_s1_qwen_large_loraall_hn  adapter=lora      : LoRA (r16/α32) on ALL 24
+#                                  vision blocks + the full MAP head. The tower
+#                                  itself adapts. bs below.
+#
+# Sibling arm: aaai_s1_large_loraall is the same LoRA-all recipe on the STAGE-1
+# data without hard negatives. Keep the adapter/optim blocks of the two in sync;
+# only data and batch differ.
+#
+# ⚠ BATCH SIZE IS NOT 512 HERE, and cannot be. A frozen tower stores no
+# activations for backward, which is why the pool_head runs fit 512; LoRA over
+# all 24 blocks must retain them, and hard negatives multiply the text-side batch
+# on top (6 regions × (1 positive + 2 HN) sequences per image). Consequence when
+# reading results: the in-batch SigLIP loss draws its negatives from the forward
+# batch, so this arm sees FEWER in-batch negatives per step than the bs=512 runs.
+# It is NOT an apples-to-apples "pool_head vs LoRA" ablation at matched
+# batch. (grad_accum cannot recover the negatives: it
+# accumulates gradients across separate forward batches.)
+defaults:
+  - aaai_s1_qwen_large_hn
+  - _self_
+
+adapter:
+  name: lora
+  kwargs:
+    r: 16
+    alpha: 32
+    dropout: 0.05
+    bias: none
+    num_last_layers: 24            # ALL vision blocks of siglip2-large
+    map_head: full                 # MAP head trained as plain weights (as in the pool_head runs)
+    # OFF: gradient checkpointing is INERT for SigLIP in transformers 5.0.0.
+    # SiglipEncoder.forward is a plain `for encoder_layer in self.layers` loop
+    # that never branches on the flag (verified by source inspection on the
+    # installed 5.0.0, and empirically by an H200 memory probe, which OOM'd at bs
+    # 512/1024/1536/2048 on a 143GB card with the flag ON). Enabling it would
+    # imply a memory guarantee this backbone does not honour.
+    gradient_checkpointing: false
+
+# Two LR buckets (the validated region-pool LoRA recipe). head_lr matches the
+# single lr the pool_head runs use for the MAP head, so the head is treated
+# identically; the LoRA deltas get their own, gentler LR. NOTE: the inherited
+# `optim.lr` is ignored once head_lr/lora_lr are set — build_optimizer takes the
+# two-bucket branch (finetune/optim.py) and returns before reading `lr`.
+optim:
+  head_lr: 5e-4
+  lora_lr: 1e-4
+
+data:
+  # H200-ONLY. A memory probe over THIS exact config (qwen data + hard negatives
+  # + LoRA-all) on an H200 NVL (143.8GB):
+  #     bs128 =  68.7GB (48%)  66.2 img/s
+  #     bs192 = 102.0GB (71%)  75.8 img/s   <- chosen
+  #     bs256 = 135.3GB (94%)  92.5 img/s
+  #     bs384 = OOM
+  # 192, NOT the maximum 256, deliberately. 256 leaves 8.5GB of headroom on
+  # peak-ALLOCATED, but the caching allocator reserves above that: the no-HN
+  # sibling (aaai_s1_large_loraall) runs at 129.0GB allocated and sits at 139.7GB
+  # reserved live (97% of the card). Scaling that ~8% overhead onto 135.3GB lands
+  # at ~146GB — past the card. Regions-per-image also varies (up to 6) and the
+  # probe only ran 3 steps, so the true worst-case batch is heavier than measured.
+  # 192 costs ~18% throughput and buys 42GB of headroom; an OOM 30h into an
+  # 8-epoch run would cost far more (a resumed run would hit it again).
+  # Run with PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True regardless.
+  # Does NOT fit an A100-40GB at this batch (there the LoRA-all cap is 64).
+  batch_size: 192
+  eval_batch_size: 192

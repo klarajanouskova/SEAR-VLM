@@ -1,0 +1,42 @@
+# @package _global_
+# LVIS v1 macro region recognition for the frozen EVA02-CLIP-B/16 column
+# (`base_EVA02-B-16`), crop readout on GT masks. Everything except the encoder
+# column, `sources` and `baselines` is inherited verbatim from
+# eval/lvis_regioncls, so the protocol is the shipped one.
+#
+# `sources: [mask]` only: this config produces the `lvis:mask` crop cell. On a
+# crop readout the mask source differs from box only through the mask-derived
+# box (CLIP-B/16: 13.284 mask vs 13.285 box); add `box` to `sources` to score
+# both.
+#
+# `baselines: [crop]` only. models/eva02clip.py implements no patch-bag region
+# path, so LVIS's implicit `region_pool` row (config.READOUT_AXIS) is skipped
+# rather than producing a second definition of that row, and alpha /
+# map_global / gap / value_pool need surfaces this backbone does not have.
+#
+# limit 5,000, the SAME value as every other LVIS cell in the paper table
+# (80,555 regions), so the macro means are taken over an identical class set.
+# Do not change it here alone.
+#
+# Run:
+#   python scripts/eval/dense_bench.py --config-name eval/lvis_eva02 \
+#       models.device=cuda limit=5000
+defaults:
+  - lvis_regioncls
+  - _shared/encoders_eva02_b16
+  - _self_
+
+out_subdir: lvis_eva02
+limit: 5000
+share_trunk: false        # one encoder; nothing to share
+
+benchmarks:
+  - dataset: lvis
+    split: val
+    tasks:
+      lvis_region_recognition:
+        sources: [mask]
+        mask_threshold: 0.25
+        keep_parenthetical: false
+        template: ${protocol.template}
+        baselines: [crop]

@@ -1,0 +1,10 @@
+# @package _global_
+# Two encoder columns: frozen SigLIP2-L/16@384 and frozen CLIP-L/14@336.
+#
+# Labels MUST match the paper table's frozen rows exactly, or the cells land on
+# new rows instead of joining `base_SigLIP2-L` / `base_CLIP-L-336`.
+encoders:
+  base:
+    - {backbone: siglip2_large_384, label: "base_SigLIP2-L"}
+    - {backbone: clip_large_336,    label: "base_CLIP-L-336"}
+  finetuned: []

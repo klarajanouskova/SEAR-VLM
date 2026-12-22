@@ -1,0 +1,33 @@
+# @package _global_
+# SEAR-EVA-CLIP-L: single-stage STRAP recipe, EVA02-CLIP-L/14-336, WITH
+# style-matched hard negatives. Same recipe as aaai_s1_qwen_clip_hn/aaai_s1_qwen_dino_hn/
+# aaai_s1_qwen_eva02_hn (qwen data, cold start, "phase 2 run as phase 1", see
+# aaai_s1_qwen.yaml), a second EVA02-CLIP arm at CLIP-L@336/DINOv3.txt-L's
+# size+resolution. Built directly on generic aaai_s2 (not an
+# aaai_s2_eva02_large_hn sibling — none exists, same reason as
+# aaai_s1_qwen_eva02_hn: no two-stage curriculum for this backbone, only this
+# single-stage recipe).
+defaults:
+  - aaai_s2
+  - _self_
+
+models:
+  default_backbone: eva02_clip_large_14_336
+loss:
+  name: in_batch_infonce
+  kwargs:
+    symmetric: true
+region:
+  hard_negatives: true
+logging:
+  project_name: sear-vlm
+  project: sear-vlm
+  exp: aaai_ablation_clip_dino
+
+epochs: 8
+resume_from: null
+resume_mode: full
+
+# No batch_size override — ViT-L/14@336px is the same scale+resolution as
+# CLIP-L@336/DINOv3.txt-L (~304M vision params), so it inherits the same 512
+# default those arms use (see aaai_s2/aaai_s1), unlike EVA02-B's bumped 768.

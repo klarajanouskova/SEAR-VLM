@@ -1,0 +1,7 @@
+# @package _group_
+# Per-level zero-shot hierarchical classification: image features are encoded
+# once and scored against each hierarchy level's class-prompt bank; orphan
+# images (label -1: leaves a level doesn't cover) are masked per level.
+# Composed under tasks_cfg.hierarchy. Keys come out as <level>/top{k} + <level>/n.
+metrics:
+  - {name: accuracy, ks: [1, 5]}

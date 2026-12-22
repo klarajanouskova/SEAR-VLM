@@ -1,0 +1,29 @@
+# conf/rebin_datacomp_qwen.yaml
+# Re-bin ("re-key") the LIVE DataComp qwen3.6-35b object_parts store onto the
+# recap-datacomp-1b-wds image keying, writing a FROZEN SNAPSHOT COPY.
+#
+# The qwen store is laid out as <src_root>/<SHARD8>/<MEMBER9>.json (776k files,
+# SHARD8 == MEMBER9//10). The recap-datacomp images (READ-ONLY) live at
+# recap-datacomp-1b-wds-extracted/train/<TAR5>/<MEMBER9>.jpg where each recap
+# tar holds a 10000-member range, i.e. TAR5 == MEMBER9//10000. Re-binning the
+# annotations to object_parts/<TAR5>/<MEMBER9> makes the annotation key match
+# the recap image key (RecapDataComp loader → "object_parts/<img.parent>/<stem>").
+#
+# The live store is NOT append-only (files vanish), so this writes a physical
+# copy (shutil.copy2), never a symlink. Resume-safe: keys whose dst already
+# exists are skipped unless overwrite=true.
+#
+# Run (from project root):
+#   python scripts/preprocess/rebin_datacomp_qwen.py \
+#       rebin.src_root='${path.data}/strap/raw/datacomp/object_parts' \
+#       rebin.dst_root='${path.data}/strap/annots/datacomp'
+defaults:
+  - _self_
+
+rebin:
+  src_root: ???           # live qwen object_parts store (…/datacomp_1b/object_parts)
+  dst_root: ???           # frozen snapshot dest (files land at <dst_root>/object_parts/<TAR5>/<MEMBER9>.json)
+  overwrite: false        # if false, skip keys whose dst .json already exists (resume-safe)
+  # Recap image tree used only for the (non-gating) coverage hit-rate report.
+  recap_images_root: '${path.data}/recap-datacomp-1b-wds-extracted/train'
+  coverage_sample: 2000   # random sample of re-binned keys to check for a recap image (0 = skip)

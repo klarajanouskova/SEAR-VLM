@@ -1,0 +1,17 @@
+# @package _global_
+# Download the 8 FG-OVD benchmark JSONs (~46 MB) into <path.data>/FG-OVD/benchmarks/.
+# Images are NOT downloaded — every benchmark image is a PACO-LVIS = COCO 2017
+# image already on disk, resolved via its split-prefixed file_name.
+#
+# Run:
+#   python scripts/eval/download_fg_ovd.py
+#   python scripts/eval/download_fg_ovd.py tracks=[color,material] force=true
+defaults:
+  - _self_
+
+dest_subdir: FG-OVD          # under ${path.data}
+force: false                 # re-download even if already present
+tracks: null                 # null = all 8 tracks (else a subset list)
+
+# FG-OVD benchmark JSONs, committed in the official repo.
+base_url: "https://raw.githubusercontent.com/lorebianchi98/FG-OVD/main/benchmarks"

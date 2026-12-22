@@ -1,0 +1,67 @@
+# @package _global_
+# Referring-expression benchmarks (RefCOCO+ REC + mask-cls) for the SigLIP2-L
+# MaskInversion column. Everything except the `readouts` lists, the
+# hyperparameters (conf/eval/_shared/maskinv_s2l_protocol.yaml) and the encoder is inherited verbatim from
+# eval/refexp_bench, so the protocol is the shipped one.
+#
+# The SigLIP2-L twin of conf/eval/refexp_maskinv.yaml. This is the COMPOSITIONAL
+# end of the benchmark selection: the candidate regions are all instances of the
+# same image and often the same class, so the query is "which of these", not
+# "what is this" — the one place in the selection where a region readout cannot
+# score by object identity alone.
+#
+# ONE PROTOCOL CAVEAT, inherited verbatim from the CLIP-L config and restated
+# because it will be asked about. MaskInversion's paper sets its anchor
+# regulariser alpha to 5 *specifically for RefCOCO and RefCOCO+* and 0 for every
+# other dataset (4.2). This config runs alpha=0, matching the single pinned
+# MaskInversion configuration and every other
+# MaskInversion row in this paper, so the method's hyperparameters are constant
+# across benchmarks rather than tuned per dataset. That makes this row a
+# CONSERVATIVE reading of the method and it must be reported as such; the
+# alpha sweep is eval/refexp_maskinv with `protocol.mask_inversion.alpha=<a>`.
+#
+# `gap` is absent from every readout list, exactly as in the CLIP-L config.
+#
+# NOTE the filter pulls the WHOLE dataset's entries, not just val:
+# `+benchmarks_filter=[refcoco+]` = val + testA + testB REC plus val mask-cls.
+#
+# Run:
+#   python scripts/eval/dense_bench.py --config-name eval/refexp_maskinv_s2l \
+#       models.device=cuda limit=-1 '+benchmarks_filter=[refcoco+]'
+defaults:
+  - refexp_bench
+  - _shared/encoders_siglip2_l
+  - _shared/maskinv_s2l_protocol
+  - _self_
+
+out_subdir: refexp_maskinv_s2l${protocol.anchor_tag}
+
+# Explicit -1 so this can never silently inherit refexp_bench.yaml's limit: 10
+# CPU-smoke default.
+limit: -1
+
+share_trunk: false
+
+benchmarks:
+  - dataset: refcoco+
+    split: val
+    tasks:
+      refexp_rec: &rec
+        candidate_sources: [gt, mattnet]
+        readouts: &mi_readouts
+          - mask_inversion
+          - mask_inversion_cropinit
+          - mask_inversion_denoised
+          - mask_inversion_adapted
+          - key_bias_pool
+          - region_pool
+          - crop
+        readout_options: &mi_opts
+          mask_inversion: ${protocol.mask_inversion}
+          key_bias_pool: ${protocol.key_bias_pool}
+        iou_thr: 0.5
+        min_overlap: 0.0
+      refexp_mask_cls: &mask_cls
+        readouts: *mi_readouts
+        readout_options: *mi_opts
+        mask_threshold: 0.25

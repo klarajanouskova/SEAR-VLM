@@ -1,0 +1,10 @@
+defaults:
+  - base
+
+dataset: 'ImageNet1k'
+dataset_folder: 'ImageNet'
+split: 'test_a'  # Options: test_v2, test_a, test_r, test_counter_animal, test_sketch
+reimagenet_annotations_dir: null    # test_reimagenet only: dir holding the gated
+                                    # reannotation.jsonl / class_update_config.json when
+                                    # <dataset_folder>/imagenet_pytorch is read-only,
+                                    # e.g. ${path.data}/ReImageNet. null = the dataset dir.

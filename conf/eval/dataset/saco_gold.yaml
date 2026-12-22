@@ -1,0 +1,47 @@
+# @package datasets.saco_gold
+defaults:
+  - /data@data: saco_gold
+  - _self_
+# SACo-Gold: image-level multilabel (per-image candidate sets: present phrases
+# + verified-absent hard negatives, grouped by datasets/saco_gold/multilabel.py)
+# plus the dense region-level tasks over the same split's GT instances
+# (the ("saco_gold", "instances") dataset view — boxes, RLE masks, hard
+# negatives). Loader comes from conf/data/saco_gold.yaml.
+split: metaclip_a                          # <domain>_<a|b|c>
+prompt_template: "This is a photo of {c}."
+# Dense instances view: which dense dataset key provides GT geometry, plus its
+# required loader keys (evaluation.dense.config.DATASETS — all explicit).
+instances_dataset: saco_gold
+max_negatives: 20                          # cap hard-negative phrases per image (instances view)
+tasks:
+  multilabel:
+    target: per_image_candidates
+    candidates: saco_gold
+    max_negatives: 30
+  region_recognition:
+    source: mask                           # GT-region patch bags from masks (or: box)
+    mask_threshold: 0.25
+    # Region SOURCE: gt (GT geometry) by default; the WiSE-FT rescoring sweep
+    # overrides this per invocation to a PREDICTED source (sam3_vocab_box /
+    # sam3_vocab_mask / owlv2_vocab_box / owlv2_vocab_sam3_mask). The SAM3/OWLv2
+    # thresholds below MATCH the prediction-store contract for SACo/COCO
+    # (match_iou 0.5, sam 0.5/0.5 -> store variant sam3_t0.5_m0.5) — a mismatch is
+    # a store miss. Ignored when
+    # region_source=gt.
+    region_source: gt
+    match_iou: 0.5
+    sam_mask_threshold: 0.5
+    sam_score_threshold: 0.5
+    sam_chunk_size: 32
+  detection:
+    top_k: 100
+    iou_thr: 0.5
+    detection_score: class_x_objectness
+  zeroshot_segmentation:
+    modes: [perpatch, window3, window9]
+    n_thresholds: 21
+    threshold_split: 0.5
+  region_multilabel:
+    source: mask
+    mask_threshold: 0.25
+    thresholds: [0.3, 0.5, 0.7]

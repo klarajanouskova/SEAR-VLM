@@ -1,0 +1,16 @@
+# @package _global_
+# One encoder column: SEAR-CLIP (CLIP-L/14@336, pooling head; backbone and text
+# tower frozen), at its best/ checkpoint (selected on val/dev/mean). The column
+# is rebuilt from the training recipe named in `config_name`, so the strict
+# model.safetensors load matches key for key.
+#
+# WiSE-FT: add `+encoders.finetuned.0.wise_ft.alpha=<a>` on the command line and
+# give the column a distinct label with `encoders.finetuned.0.label=<label>`.
+encoders:
+  base: []
+  finetuned:
+    - label: aaai_s1_qwen_clip_hn
+      config_name: finetune/aaai_s1_qwen_clip_hn
+      ckpt_dir: ${path.ckpt}/finetune/aaai/aaai_s1_qwen_clip_hn
+      ckpt_subdir: best
+      overrides: []

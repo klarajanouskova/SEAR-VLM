@@ -1,0 +1,31 @@
+# @package _global_
+# SEAR-CLIP-LoRA: single-stage STRAP recipe, CLIP-L@336, LoRA on ALL 24 vision blocks + full
+# head, WITH hard negatives — i.e. aaai_s1_qwen_clip_hn with the tower
+# unfrozen. The trainable set (adapter, LR buckets, batch size) follows the
+# CLIP LoRA-all recipe; only the qwen cold
+# start (epochs=8, resume_from=null, resume_mode=full, inherited from
+# aaai_s1_qwen_clip_hn) differs. num_last_layers=23 / skip_last_layers=1 keep
+# the pooling-head block out of the LoRA set; map_head=full trains it instead.
+defaults:
+  - aaai_s1_qwen_clip_hn
+  - _self_
+
+adapter:
+  name: lora
+  kwargs:
+    r: 16
+    alpha: 32
+    dropout: 0.05
+    bias: none
+    num_last_layers: 23            # blocks 0..22 (every block except the pooling-head block)
+    skip_last_layers: 1            # leave block 23 (the pooling head) out of the LoRA set
+    map_head: full                 # CLIP's pooling head (last block + post_layernorm + visual_projection) trained as plain weights
+    gradient_checkpointing: false
+
+optim:
+  head_lr: 5e-4
+  lora_lr: 1e-4
+
+data:
+  batch_size: 192
+  eval_batch_size: 192

@@ -1,0 +1,20 @@
+# @package _global_
+# One encoder column: FROZEN DINOv3.txt-L as released, the untuned reference for
+# the DINOv3.txt runs (SEAR-DINOv3, SEAR-DINOv3-LoRA). Not a checkpoint: it is a
+# group option so that it can be selected into the eval/aaai_<benchmark> configs
+# exactly like a checkpoint (`eval/aaai_ckpt@aaai_ckpt=base_dinov3txt`), which
+# gives the DINO rows a frozen base column and fills their delta-vs-base cells.
+#
+# THE LABEL IS LOAD-BEARING. `base_DINOv3txt-L` is the report's MODEL_META key
+# itself, so it needs no MODEL_ALIASES entry and lands on the same report row as
+# the other DINOv3.txt base cells. The default bench label ("base SigLIP2 @384")
+# or the spelling "DINOv3.txt-L" (with a dot) would collide with the SigLIP2 row
+# or miss the row entirely.
+#
+# Resolution: the DINOv3.txt-L backbone fixes its own 224px / patch-16 input
+# (196 tokens, models/dinov3txt.py), vs 576 for the SigLIP2/CLIP columns. No
+# override is needed here; the backbone applies it.
+encoders:
+  base:
+    - {backbone: dinov3txt, label: base_DINOv3txt-L}
+  finetuned: []

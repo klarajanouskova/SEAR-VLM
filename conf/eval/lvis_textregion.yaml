@@ -1,0 +1,40 @@
+# @package _global_
+# LVIS GT-region recognition (1203-class vocabulary) for the TextRegion rows
+# (arXiv:2505.23769; textregion/engine.py) — the faithful multi-res + filter
+# recipe and the no-tricks native-resolution ablation, on the same frozen
+# backbones as the paper table's base columns. See conf/eval/fg_ovd_textregion.yaml
+# for the two-row rationale; `region_pool` / `crop` cells come from the shards
+# that already measured them.
+#
+# Run:
+#   python scripts/eval/dense_bench.py --config-name eval/lvis_textregion \
+#       models.device=cuda
+defaults:
+  - lvis_regioncls
+  - _shared/encoders_siglip2_l_clip_l
+  - _self_
+
+out_subdir: lvis_textregion
+
+# Same 5,000-image cap as eval/lvis_maskinv.yaml, so the rows are comparable
+# to the other model-native readout cells of this benchmark.
+limit: 5000
+
+share_trunk: false
+
+benchmarks:
+  - dataset: lvis
+    split: val
+    tasks:
+      lvis_region_recognition:
+        sources: [box, mask]
+        mask_threshold: 0.25
+        keep_parenthetical: false
+        template: ${protocol.template}
+        baselines: [textregion, textregion_plain]
+        readout_options:
+          # The official defaults (scale 2016/672, filter τ = 0.07) — both move
+          # the faithful row's number; `textregion_plain` has no knobs.
+          textregion:
+            scale: [2016, 672]
+            global_patch_threshold: 0.07

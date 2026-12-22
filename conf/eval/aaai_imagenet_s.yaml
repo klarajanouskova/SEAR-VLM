@@ -1,0 +1,24 @@
+# @package _global_
+# ImageNet-S919 masked classification for ONE AAAI checkpoint.
+#
+# The protocol — all 12,419 validation images, the five conditioning methods
+# (full_image / box_map / mask_map / box_crop / mask_crop), openai classnames and
+# the "This is a photo of {c}." template — is inherited VERBATIM from
+# eval/imagenet_s_paper_all, so these rows are comparable with the paper table's
+# IN-S919 columns. Only the encoder column changes: this config runs the one
+# trained column selected by `aaai_ckpt` instead of the parent's frozen bases.
+#
+# `classnames: openai` and the label spellings in the parent are LOAD-BEARING for
+# the report harvest — read its header before touching either.
+#
+# Run one checkpoint per invocation:
+#   python scripts/eval/dense_bench.py --config-name eval/aaai_imagenet_s \
+#       eval/aaai_ckpt@aaai_ckpt=aaai_s1_large models.device=cuda \
+#       out_subdir=aaai_imagenet_s_s1_large
+defaults:
+  - imagenet_s_paper_all
+  - aaai_ckpt: aaai_s1_qwen_large_hn  # override: eval/aaai_ckpt@aaai_ckpt=<run>
+  - _self_
+
+out_subdir: aaai_imagenet_s        # see the note in eval/aaai_fg_ovd.yaml
+limit: -1                          # all 12,419 validation images

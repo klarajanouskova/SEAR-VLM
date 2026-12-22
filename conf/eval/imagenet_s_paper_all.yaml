@@ -1,0 +1,103 @@
+# @package _global_
+# ImageNet-S masked classification for the frozen backbone columns of both
+# paper backbone families: base SigLIP2-L @384 and base CLIP-L/336. SEAR rows
+# come from eval/aaai_imagenet_s with `eval/aaai_ckpt@aaai_ckpt=<run>`, which
+# inherits this config's protocol and swaps in one trained column per shard.
+# The unified table (scripts/report_gen/paper_eval_unified_report.py) joins
+# ImageNet-S onto the region results by MODEL KEY, so the labels below must match
+# the region tree's keys.
+#
+# Task matrix as imagenet_s.yaml — `mask_map` is the MAP-head mask region
+# pooling the region suite scores on COCO/SACo, the other rows are the
+# controlled Alpha-CLIP-style ablation around it — MINUS the two output-side
+# readouts, which are SigLIP2-only (see `methods` below).
+#
+# LABELS ARE LOAD-BEARING, not cosmetic. The report canonicalises every model
+# key through `canonical_model()`, which strips a trailing `[ _]a<alpha>` and
+# reformats the alpha with `%g`, then looks the stem up in MODEL_ALIASES. Each
+# label below was verified to canonicalise onto the key the region tree already
+# uses (<path.out>/paper_eval_region/*/region_recognition/*/):
+#
+#   "base SigLIP2-L @384"        -> base_SigLIP2-L       (via MODEL_ALIASES)
+#   "base_CLIP-L-336"            -> base_CLIP-L-336      (identity — see below)
+#   "<stem> a1.00"               -> <stem>_a1            (%g drops the zeros;
+#   "<stem> a0.50"               -> <stem>_a0.5           finetuned labels)
+#
+# The base CLIP label is spelled with UNDERSCORES on purpose. It has no
+# MODEL_ALIASES entry, so the only string that survives canonicalisation onto
+# `base_CLIP-L-336` is that key itself — "base CLIP-L/336" and friends would
+# silently open a second, empty row. Do not prettify it without adding the alias.
+#
+# RESOLUTION: every column runs at its backbone's native size and no
+# `models.input_resolution` override is needed: the loader's
+# `set_input_resolution(None)` keeps siglip2_large_384 at 384 (24² grid) and
+# clip_large_336 at its native 336 (also 24², 336/14). Both base columns
+# therefore match the resolution their finetunes trained at, i.e. each base row
+# IS the alpha=0 limit of its WiSE-FT sweep.
+# (Contrast the DINOv3.txt family, which does need the input-resolution knob.)
+#
+# Smoke (2 stratified images) — needs a GPU, unlike the SigLIP2-only configs:
+#   python scripts/eval/dense_bench.py --config-name eval/imagenet_s_paper_all \
+#     limit=2 models.device=cuda out_subdir=imagenet_s_paper_all_smoke
+# A CPU smoke of an aaai_imagenet_s CLIP shard dies loading the CLIP
+# checkpoint: transformers loads the CLIP weights as mmap views that do not cover
+# their own storage (216 of them, the whole text tower), and safetensors'
+# `load_model` — reached through `accelerator.load_state` — refuses those with
+# "found no suitable name to keep for saving". Moving to CUDA copies each tensor
+# into its own storage, so the same load succeeds. This is a loader artifact, not
+# a property of these checkpoints.
+#
+# Full validation split (12,419 images — GPU):
+#   python scripts/eval/dense_bench.py --config-name eval/imagenet_s_paper_all models.device=cuda
+defaults:
+  - imagenet_s
+  - _self_
+
+limit: -1                          # ALL 12,419 validation images
+out_subdir: imagenet_s_paper_all
+
+# The five conditioning rows BOTH backbone families support. imagenet_s.yaml's
+# full matrix adds `mask_gap` and `mask_value_pool`, and both are SigLIP2-only:
+#
+#   mask_gap         means the raw patch tokens and scores them against text.
+#                    That is only text-comparable because SigLIP2's hidden dim
+#                    IS its embed dim (1024). CLIP-L/336 is hidden 1024 -> embed
+#                    768, so the mean never passes through visual_projection and
+#                    the scorer dies on (B,1024) @ (768,919).
+#   mask_value_pool  goes through Encoder.per_patch_text_features ->
+#                    BaseVLM.project_patch_tokens(head=...), which only SigLIP2
+#                    implements; CLIP raises TypeError on the `head` kwarg.
+#
+# Requesting them here would crash on the CLIP column, so they are left out
+# rather than left to fail. To score them for the SigLIP2 column, re-run with:
+#   benchmarks.0.tasks.masked_classification.methods=[mask_gap,mask_value_pool] \
+#   'encoders.base=[{backbone: siglip2_large_384, label: "base SigLIP2-L @384"}]'
+# Giving CLIP those two rows for real needs a projected dense path in the runner
+# (evaluation/dense/imagenet_s/runner.py::_method_features), not a config change.
+# Nothing in the report's default view is lost either way: its headline IN-S
+# column is `mask_map`, and both dropped rows are declared `default_on=False`.
+#
+# The whole entry is restated because `benchmarks` is a LIST: OmegaConf replaces
+# it wholesale rather than merging element-wise, so trimming `methods` alone
+# would drop mask_threshold / prompt_template / batch_size / the dump flags with
+# it. Every value below is imagenet_s.yaml's verbatim — only `methods` differs.
+benchmarks:
+  - dataset: imagenet_s
+    split: validation
+    classnames: openai
+    tasks:
+      masked_classification:
+        methods: [full_image, box_map, mask_map, box_crop, mask_crop]
+        mask_threshold: 0.25
+        prompt_template: "This is a photo of {c}."
+        batch_size: 16
+        dump_per_class: true
+        dump_predictions: true
+
+# Frozen references. The trained SEAR columns are set by aaai_imagenet_s through a
+# checkpoint group in conf/eval/aaai_ckpt/.
+encoders:
+  base:
+    - {backbone: siglip2_large_384, label: "base SigLIP2-L @384"}
+    - {backbone: clip_large_336,    label: "base_CLIP-L-336"}
+  finetuned: []

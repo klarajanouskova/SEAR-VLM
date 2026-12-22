@@ -1,0 +1,24 @@
+# @package _global_
+# Joint COCO OVSeg, SigLIP2-large LoRA-all pair: untuned
+# google/siglip2-large-patch16-384 vs SEAR-SigLIP2-LoRA
+# (aaai_s1_qwen_large_loraall_hn, adapter=lora r=16 on ALL layers).
+#
+# Same backbone and same recipe as ovseg_joint_aaai_s1_qwen_large_hn except the
+# adapter, so the two runs isolate pool-head-only vs LoRA-all finetuning at
+# identical scale. Shares the cached SAM2 proposals (the cache key hashes the
+# `sam:` block alone).
+defaults:
+  - ovseg_joint
+  - _self_
+
+run_name: aaai_s1_qwen_large_loraall_hn_vs_base_1tmpl
+
+encoders:
+  base:
+    - {backbone: siglip2_large_384, label: "base SigLIP2-large @384"}
+  finetuned:
+    - label: aaai_s1_qwen_large_loraall_hn
+      config_name: finetune/aaai_s1_qwen_large_loraall_hn
+      ckpt_dir: ${path.ckpt}/finetune/aaai/aaai_s1_qwen_large_loraall_hn
+      ckpt_subdir: best
+      overrides: []

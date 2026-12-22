@@ -1,0 +1,23 @@
+# @package _global_
+# Alpha-CLIP-B/16 and ordinary CLIP-B/16 at 224px.
+# GT-mask category naming with the 1.5x masked-crop-and-alpha readout.
+# Compare these rows only with other B/16 rows, not with the L/336 ones.
+#   python scripts/eval/dense_bench.py --config-name eval/ovseg_gt_alphaclip_b16_native
+defaults:
+  - ovseg_bench
+  - _shared/encoders_alphaclip_clip_b16
+  - _self_
+out_subdir: ovseg_gt_alphaclip_b16_native
+limit: -1
+share_trunk: false
+benchmarks:
+  - dataset: semseg
+    name: cocostuff
+    split: val
+    tasks:
+      seg_gtmask_retrieval: &gtmask
+        mask_threshold: 0.25
+        readouts: &native_readouts [masked_crop_alpha, alpha, crop]
+        readout_options: &alpha_opts
+          alpha_batch_size: 16
+  - {dataset: semseg, name: coco_object, split: val, tasks: {seg_gtmask_retrieval: *gtmask}}

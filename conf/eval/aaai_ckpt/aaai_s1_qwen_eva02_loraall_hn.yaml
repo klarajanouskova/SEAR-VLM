@@ -1,0 +1,18 @@
+# @package _global_
+# One encoder column: SEAR-EVA-CLIP-LoRA (EVA02-CLIP-B/16@224, LoRA + pooling
+# head), at its best/ checkpoint (selected on val/dev/mean). The column is
+# rebuilt from the training recipe named in `config_name`, so the strict
+# model.safetensors load matches key for key.
+#
+# LoRA run: model.safetensors stores the PEFT `lora_*` tensors, and the recipe's
+# adapter block rebuilds that module tree before the strict load. pool_head.pt
+# alone is not enough, and any drift in rank, alpha, targets or depth fails the
+# load.
+encoders:
+  base: []
+  finetuned:
+    - label: aaai_s1_qwen_eva02_loraall_hn
+      config_name: finetune/aaai_s1_qwen_eva02_loraall_hn
+      ckpt_dir: ${path.ckpt}/finetune/aaai/aaai_s1_qwen_eva02_loraall_hn
+      ckpt_subdir: best
+      overrides: []
