@@ -53,7 +53,7 @@ The tests run on CPU. Tests that need a benchmark dataset or a GPU skip when it 
 from PIL import Image
 from sear_vlm import SEAR
 
-model = SEAR.from_pretrained("hf://<org>/<repo>", device="cuda")  # or a local release folder
+model = SEAR.from_pretrained("hf://Klarka/SEAR-SigLIP2", device="cuda")  # or a local release folder
 image = model.encode_image(Image.open("photo.jpg"))
 regions = model.encode_boxes(image, [(40, 60, 320, 410)])  # x1, y1, x2, y2 in pixels
 texts = model.encode_texts(["a photo of a dog", "a photo of a cat"])
@@ -62,7 +62,19 @@ print((regions @ texts.T).argmax(dim=-1))
 
 `encode_masks` takes boolean masks of the image's size. A release holds only the finetuned tensors. The pretrained backbone is downloaded from its original source and checked against the one used in training.
 
-The weights are not published yet, so `<org>/<repo>` is a placeholder.
+The released models are on Hugging Face ([collection](https://huggingface.co/collections/Klarka/sear-vlm-6b2a8f6c9041ed318e42c7a0)). Pass any of them as `hf://Klarka/<model>`.
+
+| Model | Backbone | Trained | License of the weights |
+| --- | --- | --- | --- |
+| [SEAR-SigLIP2](https://huggingface.co/Klarka/SEAR-SigLIP2) | SigLIP2-L/16, 384 px | pooling head | Apache-2.0 |
+| [SEAR-SigLIP2-LoRA](https://huggingface.co/Klarka/SEAR-SigLIP2-LoRA) | SigLIP2-L/16, 384 px | pooling head + LoRA | Apache-2.0 |
+| [SEAR-CLIP](https://huggingface.co/Klarka/SEAR-CLIP) | CLIP-L/14, 336 px | pooling head | MIT |
+| [SEAR-CLIP-LoRA](https://huggingface.co/Klarka/SEAR-CLIP-LoRA) | CLIP-L/14, 336 px | pooling head + LoRA | MIT |
+| [SEAR-DINOv3](https://huggingface.co/Klarka/SEAR-DINOv3) | DINOv3.txt-L/16 | pooling head | DINOv3 License |
+| [SEAR-DINOv3-LoRA](https://huggingface.co/Klarka/SEAR-DINOv3-LoRA) | DINOv3.txt-L/16 | pooling head + LoRA | DINOv3 License |
+| [SEAR-EVA-CLIP](https://huggingface.co/Klarka/SEAR-EVA-CLIP) | EVA02-CLIP-B/16, 224 px | pooling head | MIT |
+| [SEAR-EVA-CLIP-LoRA](https://huggingface.co/Klarka/SEAR-EVA-CLIP-LoRA) | EVA02-CLIP-B/16, 224 px | pooling head + LoRA | MIT |
+| [SEAR-EVA-CLIP-L](https://huggingface.co/Klarka/SEAR-EVA-CLIP-L) | EVA02-CLIP-L/14, 336 px | pooling head | MIT |
 
 ## Run on your hardware
 

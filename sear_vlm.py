@@ -3,7 +3,7 @@
     from PIL import Image
     from sear_vlm import SEAR
 
-    model = SEAR.from_pretrained("hf://<org>/<repo>", device="cuda")
+    model = SEAR.from_pretrained("hf://Klarka/SEAR-SigLIP2", device="cuda")
     image = model.encode_image(Image.open("photo.jpg"))
     regions = model.encode_boxes(image, [(40, 60, 320, 410)])     # pixels, x1 y1 x2 y2
     texts = model.encode_texts(["a photo of a dog", "a photo of a cat"])
